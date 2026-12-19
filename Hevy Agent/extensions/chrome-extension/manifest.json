@@ -1,0 +1,46 @@
+{
+  "manifest_version": 3,
+  "name": "Hevy Agent",
+  "version": "3.0.0",
+  "description": "Seu assistente automático no Hevy.com para gerenciar listas e sessões.",
+  "icons": {
+    "16": "icon16.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "permissions": ["storage", "cookies", "webRequest", "nativeMessaging", "sidePanel"],
+  "host_permissions": [
+    "https://hevy.com/*",
+    "https://*.hevy.com/*",
+    "https://api.hevyapp.com/*",
+    "https://*.vercel.app/*",
+    "http://localhost:7432/*",
+    "http://localhost:7433/*",
+    "http://localhost:8000/*",
+    "http://localhost:3000/*",
+    "http://localhost:3005/*",
+    "http://localhost:8501/*"
+  ],
+  "side_panel": {
+    "default_path": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Hevy Agent - Painel de Controle",
+    "default_icon": {
+      "16": "icon16.png",
+      "48": "icon48.png",
+      "128": "icon128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://hevy.com/*"],
+      "js": ["content.js"],
+      "css": ["style.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

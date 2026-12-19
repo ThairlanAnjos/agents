@@ -1,0 +1,9 @@
+{
+  "name": "com.hevy_agent.launcher",
+  "description": "Hevy Agent - Inicia servicos locais via extensao do navegador",
+  "path": "D:\\\\Pessoal\\\\05 - Others\\\\Projetos\\\\Hevy Agent\\\\services\\\\hevy_native_host_wrapper.bat",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://knfhebhjonldbfmbpiodpbjhhabbbobc/"
+  ]
+}

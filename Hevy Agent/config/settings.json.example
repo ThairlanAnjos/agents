@@ -1,0 +1,9 @@
+{
+  "user_handle": null,
+  "auto_unfollow": true,
+  "min_unfollow": 47,
+  "max_unfollow": 62,
+  "frozen_days": 90,
+  "chrome_profile_dir": "data/browser_profile",
+  "gemini_api_key": ""
+}

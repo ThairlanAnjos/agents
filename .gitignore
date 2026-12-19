@@ -1,0 +1,60 @@
+# === Python ===
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+.venv/
+venv/
+ENV/
+env/
+
+# === Node / Frontend ===
+node_modules/
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# === IDE & OS ===
+.vscode/
+.idea/
+.kiro/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.bak
+
+# === Segredos, Sessões & Dados Pessoais ===
+.env
+.env.*
+*.token
+*.log
+logs/
+data/
+output/
+temp_chrome_profile/
+
+# Configurações pessoais do Hevy Agent (vivem no Supabase, nunca no Git)
+Hevy Agent/config/settings.json
+Hevy Agent/config/session.json
+Hevy Agent/config/whitelist.json
+Hevy Agent/config/blacklist.json
+Hevy Agent/config/hunterlist.json
+Hevy Agent/config/shapelist.json
+Hevy Agent/config/avatars.json
+Hevy Agent/config/mcp/
+Hevy Agent/meus_treinos_A_e_B.md
+Hevy Agent/memo.md
+Hevy Agent/implementacoes_futuras.md
+Hevy Agent/followers_dump.json
+Hevy Agent/unfollow_review.md
+
+# Frontend do Hevy foi migrado para o Life OS (não precisa subir no repo agents)
+Hevy Agent/dashboard/

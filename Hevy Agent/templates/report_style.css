@@ -1,0 +1,159 @@
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Petrona:ital,wght@0,100..900;1,100..900&display=swap');
+
+:root {
+    --bg-color: #fcfbf7;
+    --text-primary: #1a1a1a;
+    --text-secondary: #4a4a4a;
+    --accent: #d44e3b;
+    --border: #e0ddd5;
+    --card-bg: #ffffff;
+    --success: #2e7d32;
+    --info: #1565c0;
+    --warning: #ef6c00;
+}
+
+body {
+    background-color: var(--bg-color);
+    color: var(--text-primary);
+    font-family: 'Petrona', serif;
+    line-height: 1.6;
+    margin: 0;
+    padding: 0;
+}
+
+header {
+    max-width: 900px;
+    margin: 4rem auto 2rem;
+    padding: 0 2rem;
+    border-bottom: 1px solid var(--border);
+}
+
+h1 {
+    font-family: 'Instrument Serif', serif;
+    font-size: 3.5rem;
+    font-weight: 400;
+    margin-bottom: 0.5rem;
+    letter-spacing: -0.02em;
+    font-style: italic;
+}
+
+.subtitle {
+    font-family: 'Petrona', serif;
+    font-weight: 300;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    margin-bottom: 2rem;
+}
+
+main {
+    max-width: 900px;
+    margin: 2rem auto;
+    padding: 0 2rem;
+}
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 3rem;
+}
+
+.stat-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    padding: 1.5rem;
+    text-align: center;
+}
+
+.stat-value {
+    font-family: 'Instrument Serif', serif;
+    font-size: 2.5rem;
+    display: block;
+}
+
+.stat-label {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+}
+
+.activity-section {
+    margin-top: 4rem;
+}
+
+h2 {
+    font-family: 'Instrument Serif', serif;
+    font-size: 2.2rem;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.5rem;
+}
+
+.action-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 1rem;
+}
+
+.action-table th {
+    text-align: left;
+    font-weight: 600;
+    padding: 1rem;
+    border-bottom: 2px solid var(--border);
+    text-transform: uppercase;
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+}
+
+.action-table td {
+    padding: 1rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.action-type {
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.action-unfollow { color: var(--accent); }
+.action-follow { color: var(--success); }
+.action-workout { color: var(--info); }
+
+.user-handle {
+    font-family: 'Instrument Serif', serif;
+    font-size: 1.1rem;
+    text-decoration: none;
+    color: var(--text-primary);
+}
+
+.user-handle:hover {
+    color: var(--accent);
+}
+
+.timestamp {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+footer {
+    max-width: 900px;
+    margin: 4rem auto 2rem;
+    padding: 2rem;
+    text-align: center;
+    border-top: 1px solid var(--border);
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+.badge {
+    display: inline-block;
+    padding: 0.2rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.badge-success { background: #e8f5e9; color: var(--success); }
+.badge-error { background: #ffebee; color: var(--accent); }

@@ -1,0 +1,79 @@
+name: Hevy Agent
+
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: "Script do Hevy Agent para executar"
+        required: true
+        type: choice
+        options:
+          - self_healing
+          - smart_clean
+          - hunter_engine
+          - profile_follower
+          - workout_follower
+          - avatar_sync
+          - engagement_sync
+      target:
+        description: "Username alvo (usado pelo profile_follower)"
+        required: false
+        type: string
+        default: ""
+      limit:
+        description: "Limite de perfis (usado pelo profile_follower)"
+        required: false
+        type: string
+        default: ""
+      workout_url:
+        description: "URL do treino (usado pelo workout_follower)"
+        required: false
+        type: string
+        default: ""
+  schedule:
+    # Auto Cura diária às 08:00 BRT (11:00 UTC) para manter listas e SDV atualizados
+    - cron: "0 11 * * *"
+
+concurrency:
+  group: hevy-agent-${{ github.event.inputs.script || 'self_healing' }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: "Hevy Agent"
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      HEVY_CLOUD_MODE: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: "Hevy Agent/requirements.txt"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run Hevy Agent script
+        run: |
+          SCRIPT="${{ github.event.inputs.script || 'self_healing' }}"
+          ARGS=""
+          if [ -n "${{ github.event.inputs.target }}" ]; then
+            ARGS="$ARGS --target ${{ github.event.inputs.target }}"
+          fi
+          if [ -n "${{ github.event.inputs.limit }}" ]; then
+            ARGS="$ARGS --limit ${{ github.event.inputs.limit }}"
+          fi
+          if [ -n "${{ github.event.inputs.workout_url }}" ]; then
+            ARGS="$ARGS --workout-url ${{ github.event.inputs.workout_url }}"
+          fi
+          python -m scripts.cloud_runner "$SCRIPT" $ARGS

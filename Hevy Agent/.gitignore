@@ -1,0 +1,74 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual Environment
+.venv/
+venv/
+ENV/
+env/
+
+# IDE & OS
+.vscode/
+.idea/
+.kiro/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Output / generated files
+output/
+
+# Dependencies & Build artifacts
+node_modules/
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# Logs e dados sensíveis de execução
+logs/
+data/
+*.log
+not_following_back.md
+followers_dump.json
+unfollow_review.md
+
+# Arquivos temporários
+temp_chrome_profile/
+*.tmp
+*.bak
+
+# Dados pessoais e credenciais (NÃO COMMITAR!)
+.env
+.env*.local
+*.token
+whitelist.json
+config/whitelist.json
+config/session.json
+config/settings.json
+config/mcp/
+config.json

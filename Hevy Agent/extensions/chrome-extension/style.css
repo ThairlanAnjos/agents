@@ -1,0 +1,588 @@
+/* Hevy Agent Visual - Design Restaurado e Elegante */
+
+@keyframes hevy-fade-in {
+    from { opacity: 0; transform: translateY(-5px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+div.hevy-agent-bio-actions {
+  margin-left: 0px;
+  padding-bottom: 0px;
+  padding-top: 16px;
+  margin-top: 12px;
+  margin-bottom: 0px;  
+  border-top: solid 1px #efefef;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  width: 100%;
+  justify-content: flex-start;
+}
+
+button.hevy-agent-btn,
+.hevy-agent-btn {
+    border: none;
+    padding: 0 14px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-weight: 500;
+    font-style: normal;
+    text-transform: capitalize;
+    border-radius: 9999px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 13px;
+    transition: background-color 0.15s ease, color 0.15s ease;
+    background-color: #F3F3F3; /* Life OS Gray Shade Light */
+    color: #111111;
+    box-sizing: border-box;
+    box-shadow: none;
+}
+
+.hevy-agent-btn:hover {
+    background-color: #E3E3E3;
+}
+
+/* Dark Mode (OS preferences fallback) */
+@media (prefers-color-scheme: dark) {
+    .hevy-agent-btn {
+        background-color: #222222;
+        color: #F3F3F3;
+    }
+    .hevy-agent-btn:hover {
+        background-color: #333333;
+    }
+}
+
+/* Dark Mode (Hevy's explicit theme classes/attributes) */
+html.dark .hevy-agent-btn,
+body.dark .hevy-agent-btn,
+html[data-theme="dark"] .hevy-agent-btn,
+body[data-theme="dark"] .hevy-agent-btn {
+    background-color: #222222 !important;
+    color: #F3F3F3 !important;
+}
+html.dark .hevy-agent-btn:hover,
+body.dark .hevy-agent-btn:hover,
+html[data-theme="dark"] .hevy-agent-btn:hover,
+body[data-theme="dark"] .hevy-agent-btn:hover {
+    background-color: #333333 !important;
+}
+
+/* Light Mode (Hevy's explicit theme classes/attributes - overrides OS Dark Mode) */
+html.light .hevy-agent-btn,
+body.light .hevy-agent-btn,
+html[data-theme="light"] .hevy-agent-btn,
+body[data-theme="light"] .hevy-agent-btn {
+    background-color: #F3F3F3 !important;
+    color: #111111 !important;
+}
+html.light .hevy-agent-btn:hover,
+body.light .hevy-agent-btn:hover,
+html[data-theme="light"] .hevy-agent-btn:hover,
+body[data-theme="light"] .hevy-agent-btn:hover {
+    background-color: #E3E3E3 !important;
+}
+
+.hevy-agent-btn:active {
+    opacity: 0.7;
+}
+
+.hevy-agent-btn svg {
+    stroke-width: 1.5;
+}
+
+/* ESTADO ATIVO DOS BOTÕES (Life OS Gray Shade sem contorno + Vermelho apenas para Blacklist) */
+.hevy-agent-btn.active-white,
+.hevy-agent-btn.active-hunter,
+.hevy-agent-btn.active-shape,
+.hevy-agent-btn.active-exercise {
+    background-color: #111111 !important;
+    color: #FFFFFF !important;
+    border: none !important;
+}
+
+html.dark .hevy-agent-btn.active-white,
+body.dark .hevy-agent-btn.active-white,
+html[data-theme="dark"] .hevy-agent-btn.active-white,
+body[data-theme="dark"] .hevy-agent-btn.active-white,
+html.dark .hevy-agent-btn.active-hunter,
+body.dark .hevy-agent-btn.active-hunter,
+html[data-theme="dark"] .hevy-agent-btn.active-hunter,
+body[data-theme="dark"] .hevy-agent-btn.active-hunter,
+html.dark .hevy-agent-btn.active-shape,
+body.dark .hevy-agent-btn.active-shape,
+html[data-theme="dark"] .hevy-agent-btn.active-shape,
+body[data-theme="dark"] .hevy-agent-btn.active-shape,
+html.dark .hevy-agent-btn.active-exercise,
+body.dark .hevy-agent-btn.active-exercise,
+html[data-theme="dark"] .hevy-agent-btn.active-exercise,
+body[data-theme="dark"] .hevy-agent-btn.active-exercise {
+    background-color: #F3F3F3 !important;
+    color: #111111 !important;
+    border: none !important;
+}
+
+.hevy-agent-btn.active-black {
+    background-color: #F3F3F3 !important;
+    color: #DC2626 !important;
+    border: none !important;
+}
+
+html.dark .hevy-agent-btn.active-black,
+body.dark .hevy-agent-btn.active-black,
+html[data-theme="dark"] .hevy-agent-btn.active-black,
+body[data-theme="dark"] .hevy-agent-btn.active-black {
+    background-color: #222222 !important;
+    color: #EF4444 !important;
+    border: none !important;
+}
+
+/* TAG/BADGE CLICÁVEL DA SHAPE LIST (Life OS Monocromático) */
+.hevy-agent-tag-shape {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    margin-left: 5px;
+    margin-right: 2px;
+    padding: 0;
+    border-radius: 50%;
+    background: #18181B;
+    color: #FAFAFA !important;
+    cursor: pointer;
+    text-decoration: none !important;
+    vertical-align: middle;
+    box-shadow: none !important;
+    transition: opacity 0.15s ease;
+    user-select: none;
+}
+
+html.dark .hevy-agent-tag-shape,
+body.dark .hevy-agent-tag-shape,
+html[data-theme="dark"] .hevy-agent-tag-shape,
+body[data-theme="dark"] .hevy-agent-tag-shape {
+    background: #F4F4F5;
+    color: #18181B !important;
+}
+
+.hevy-agent-tag-shape:hover {
+    opacity: 0.85;
+    box-shadow: none !important;
+}
+
+.hevy-agent-tag-shape svg {
+    width: 12px;
+    height: 12px;
+    stroke: currentColor;
+    stroke-width: 2;
+}
+
+/* Indicadores na lista de nomes */
+.hevy-agent-whitelist {
+    border-left: 3px solid #18181B !important;
+    padding-left: 6px !important;
+}
+
+.hevy-agent-blacklist {
+    border-left: 3px solid #DC2626 !important;
+    padding-left: 6px !important;
+}
+
+.hevy-agent-hunterlist {
+    border-left: 3px solid #71717A !important;
+    padding-left: 6px !important;
+}
+
+.hevy-agent-shapelist {
+    border-left: 3px solid #09090B !important;
+    padding-left: 6px !important;
+}
+
+.hevy-agent-frozenlist {
+    border-left: 3px solid #A1A1AA !important;
+    padding-left: 6px !important;
+}
+
+/* PAINEL FLUTUANTE */
+#hevy-agent-toggle-panel {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    width: 40px;
+    height: 40px;
+    background: #18181B;
+    color: #FAFAFA;
+    border: 1px solid #27272A;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 10000;
+    font-size: 16px;
+    opacity: 0.7;
+    transition: opacity 0.2s;
+}
+#hevy-agent-toggle-panel:hover { opacity: 1; }
+
+#hevy-agent-main-panel {
+    position: fixed;
+    bottom: 70px;
+    right: 20px;
+    width: 560px;
+    max-width: calc(100vw - 40px);
+    max-height: 400px;
+    background: #FFFFFF;
+    border: 1px solid #E4E4E7;
+    border-radius: 12px;
+    box-shadow: none;
+    z-index: 10000;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    font-family: 'Inter', sans-serif;
+}
+
+.panel-header { padding: 12px; background: #F8F8F7; border-bottom: 1px solid #E4E4E7; font-weight: 700; display: flex; justify-content: space-between; font-size: 13px; }
+.panel-content { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: #E4E4E7; overflow-y: auto; }
+.panel-column { background: white; padding: 10px; }
+.column-title { font-size: 9px; text-transform: uppercase; letter-spacing: 0.1em; color: #999; margin-bottom: 10px; display: block; text-align: center; }
+.user-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 6px; font-size: 11px; }
+.user-row a { text-decoration: none; color: #1a1a1a; }
+.remove-btn { cursor: pointer; color: #ccc; }
+.remove-btn:hover { color: #d44e3b; }
+
+.hevy-agent-exercise-actions {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: middle;
+    flex-shrink: 0;
+}
+
+button.hevy-agent-btn.hevy-agent-exercise-save-btn--icon,
+.hevy-agent-btn.hevy-agent-exercise-save-btn--icon {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 9999px;
+}
+
+.hevy-agent-exercise-actions--floating {
+    position: fixed;
+    top: 76px;
+    right: 24px;
+    z-index: 9999;
+    margin: 0;
+}
+
+/* ── FROZEN: Container da neve ──────────────────────────────── */
+#hevy-snow-canvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    z-index: 99999;
+}
+
+/* ── FROZEN: Banner inline acima do perfil ───────────────────── */
+#hevy-frozen-banner {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: #1565a7;
+    color: #e8f4ff;
+    font-size: 12px;
+    font-family: 'Inter', sans-serif;
+    letter-spacing: 0.05em;
+    padding: 10px 16px;
+    border-radius: 0;
+    width: 100%;
+    box-sizing: border-box;
+    animation: hevy-frost-pulse 3s ease-in-out infinite;
+}
+
+#hevy-frozen-banner span {
+    flex: 1;
+    text-align: center;
+}
+
+#hevy-frozen-close {
+    background: none;
+    border: none;
+    color: #a8d4f5;
+    font-size: 15px;
+    cursor: pointer;
+    line-height: 1;
+    padding: 0 4px;
+    flex-shrink: 0;
+    transition: color 0.2s;
+}
+
+#hevy-frozen-close:hover {
+    color: #ffffff;
+}
+
+@keyframes hevy-frost-pulse {
+    0%, 100% { opacity: 0.90; }
+    50%       { opacity: 1; }
+}
+
+/* ── BLACKLIST: Efeito Preto e Branco no Perfil ──────────────── */
+body.hevy-agent-blacklisted-profile {
+    filter: grayscale(100%) !important;
+    transition: filter 0.8s ease-in-out;
+}
+
+/* ── 3-DOTS DROPDOWN MENU ────────────────────────────────────── */
+.hevy-agent-more-wrapper {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
+.hevy-agent-btn-more {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background-color: #F3F3F3;
+    color: #111111;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+    box-sizing: border-box;
+}
+
+.hevy-agent-btn-more:hover {
+    background-color: #E3E3E3;
+}
+
+.hevy-agent-btn-more.has-active {
+    background-color: #111111 !important;
+    color: #FFFFFF !important;
+}
+
+.hevy-agent-dropdown-menu {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    min-width: 170px;
+    background-color: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid #E4E4E7;
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+    padding: 6px;
+    z-index: 99999;
+    animation: hevy-fade-in 0.15s ease-out;
+}
+
+.hevy-agent-dropdown-menu.show {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.hevy-agent-dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: 400;
+    color: #111111;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    width: 100%;
+    text-align: left;
+    transition: background 0.15s ease, color 0.15s ease;
+    box-sizing: border-box;
+}
+
+.hevy-agent-dropdown-item:hover {
+    background-color: #F3F3F3;
+}
+
+.hevy-agent-dropdown-item svg {
+    stroke-width: 1.5;
+    flex-shrink: 0;
+}
+
+/* Dark Mode para o dropdown de 3 pontos */
+html.dark .hevy-agent-btn-more,
+body.dark .hevy-agent-btn-more,
+html[data-theme="dark"] .hevy-agent-btn-more,
+body[data-theme="dark"] .hevy-agent-btn-more {
+    background-color: #222222 !important;
+    color: #F3F3F3 !important;
+}
+
+html.dark .hevy-agent-btn-more:hover,
+body.dark .hevy-agent-btn-more:hover,
+html[data-theme="dark"] .hevy-agent-btn-more:hover,
+body[data-theme="dark"] .hevy-agent-btn-more:hover {
+    background-color: #333333 !important;
+}
+
+html.dark .hevy-agent-btn-more.has-active,
+body.dark .hevy-agent-btn-more.has-active,
+html[data-theme="dark"] .hevy-agent-btn-more.has-active,
+body[data-theme="dark"] .hevy-agent-btn-more.has-active {
+    background-color: #F3F3F3 !important;
+    color: #111111 !important;
+}
+
+html.dark .hevy-agent-dropdown-menu,
+body.dark .hevy-agent-dropdown-menu,
+html[data-theme="dark"] .hevy-agent-dropdown-menu,
+body[data-theme="dark"] .hevy-agent-dropdown-menu {
+    background-color: rgba(24, 24, 27, 0.92) !important;
+    border-color: #27272A !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+}
+
+html.dark .hevy-agent-dropdown-item,
+body.dark .hevy-agent-dropdown-item,
+html[data-theme="dark"] .hevy-agent-dropdown-item,
+body[data-theme="dark"] .hevy-agent-dropdown-item {
+    color: #F3F3F3 !important;
+}
+
+html.dark .hevy-agent-dropdown-item:hover,
+body.dark .hevy-agent-dropdown-item:hover,
+html[data-theme="dark"] .hevy-agent-dropdown-item:hover,
+body[data-theme="dark"] .hevy-agent-dropdown-item:hover {
+    background-color: #333333 !important;
+    color: #F3F3F3 !important;
+}
+
+/* Itens ativos no dropdown (Monocromático + Vermelho apenas para Blacklist) */
+.hevy-agent-dropdown-item.active-white,
+.hevy-agent-dropdown-item.active-hunter,
+.hevy-agent-dropdown-item.active-shape {
+    background-color: #F3F3F3 !important;
+    color: #111111 !important;
+    font-weight: 500;
+}
+html.dark .hevy-agent-dropdown-item.active-white,
+body.dark .hevy-agent-dropdown-item.active-white,
+html[data-theme="dark"] .hevy-agent-dropdown-item.active-white,
+body[data-theme="dark"] .hevy-agent-dropdown-item.active-white,
+html.dark .hevy-agent-dropdown-item.active-hunter,
+body.dark .hevy-agent-dropdown-item.active-hunter,
+html[data-theme="dark"] .hevy-agent-dropdown-item.active-hunter,
+body[data-theme="dark"] .hevy-agent-dropdown-item.active-hunter,
+html.dark .hevy-agent-dropdown-item.active-shape,
+body.dark .hevy-agent-dropdown-item.active-shape,
+html[data-theme="dark"] .hevy-agent-dropdown-item.active-shape,
+body[data-theme="dark"] .hevy-agent-dropdown-item.active-shape {
+    background-color: #333333 !important;
+    color: #F3F3F3 !important;
+    font-weight: 500;
+}
+.hevy-agent-dropdown-item.active-black {
+    background-color: #F3F3F3 !important;
+    color: #DC2626 !important;
+    font-weight: 500;
+}
+html.dark .hevy-agent-dropdown-item.active-black,
+body.dark .hevy-agent-dropdown-item.active-black,
+html[data-theme="dark"] .hevy-agent-dropdown-item.active-black,
+body[data-theme="dark"] .hevy-agent-dropdown-item.active-black {
+    background-color: #333333 !important;
+    color: #EF4444 !important;
+    font-weight: 500;
+}
+
+/* ─── FEED TABS (SEGUINDO / DISCOVER) ─────────────────────────────────────── */
+.hevy-agent-feed-tabs {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 20px;
+    padding: 4px;
+    background-color: #f3f3f3;
+    border-radius: 12px;
+    width: fit-content;
+    box-sizing: border-box;
+}
+
+html.dark .hevy-agent-feed-tabs,
+body.dark .hevy-agent-feed-tabs,
+html[data-theme="dark"] .hevy-agent-feed-tabs,
+body[data-theme="dark"] .hevy-agent-feed-tabs {
+    background-color: #1e293b !important;
+    border: 1px solid #334155 !important;
+}
+
+.hevy-agent-feed-tab {
+    border: none;
+    background: transparent;
+    padding: 8px 18px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #64748b;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.hevy-agent-feed-tab:hover {
+    color: #0f172a;
+}
+
+html.dark .hevy-agent-feed-tab:hover,
+body.dark .hevy-agent-feed-tab:hover,
+html[data-theme="dark"] .hevy-agent-feed-tab:hover,
+body[data-theme="dark"] .hevy-agent-feed-tab:hover {
+    color: #f8fafc !important;
+}
+
+.hevy-agent-feed-tab.active {
+    background-color: #0284c7 !important;
+    color: #ffffff !important;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+.hevy-agent-discover-container {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+}
+
+.hevy-agent-discover-card {
+    background-color: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 16px;
+    transition: border-color 0.2s;
+}
+
+html.dark .hevy-agent-discover-card,
+body.dark .hevy-agent-discover-card,
+html[data-theme="dark"] .hevy-agent-discover-card,
+body[data-theme="dark"] .hevy-agent-discover-card {
+    background-color: #0f172a !important;
+    border-color: #1e293b !important;
+}
+

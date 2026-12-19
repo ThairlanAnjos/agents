@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+    <div class="header">
+        <img src="icon48.png" alt="Logo">
+        <div class="header-text">
+            <h1>Hevy Agent</h1>
+            <p>Painel de Controle</p>
+        </div>
+    </div>
+
+    <div class="tabs">
+        <button class="tab-btn active" data-tab="tab-status">Status</button>
+        <button class="tab-btn" data-tab="tab-nav">Navegação</button>
+        <button class="tab-btn" data-tab="tab-actions">Ações</button>
+    </div>
+
+    <div id="tab-status" class="tab-content active">
+        <div id="statusBox" class="status-box offline">
+            <div class="status-indicator"></div>
+            <div class="status-info">
+                <div class="status-text">Status: <span id="statusText">Verificando...</span></div>
+                <div class="status-detail">
+                    Servidor: <span class="dot-indicator" id="serverDot"></span> <span id="serverStatus">offline</span> · 
+                    Dashboard: <span class="dot-indicator" id="dashboardDot"></span> <span id="dashboardStatus">offline</span>
+                </div>
+            </div>
+        </div>
+
+        <button id="startBtn" class="btn btn-primary">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+            <span>Iniciar Serviços</span>
+        </button>
+
+        <div class="nav-section" id="executionSection" style="display: none;">
+            <div class="nav-title">Em Execução</div>
+            <div class="info-box" id="executionList"></div>
+        </div>
+
+        <div class="nav-section">
+            <button class="btn btn-surface nav-btn" data-url="https://hevy.com/">
+                <span>Abrir Hevy.com</span>
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
+            </button>
+        </div>
+    </div>
+
+    <div id="tab-nav" class="tab-content">
+        <div class="nav-section">
+            <div class="nav-grid">
+                <button class="btn btn-surface nav-btn" data-url="http://localhost:3005/">Overview</button>
+                <button class="btn btn-surface nav-btn" data-url="http://localhost:3005/lists?tab=shapelist">Shapelist</button>
+                <button class="btn btn-surface nav-btn" data-url="http://localhost:3005/lists?tab=hunterlist">Hunterlist</button>
+                <button class="btn btn-surface nav-btn" data-url="http://localhost:3005/lists?tab=whitelist">Whitelist</button>
+                <button class="btn btn-surface nav-btn" data-url="http://localhost:3005/lists?tab=blacklist">Blacklist</button>
+                <button class="btn btn-surface nav-btn" data-url="http://localhost:3005/lists?tab=frozen">Frozen List</button>
+                <button class="btn btn-surface nav-btn" data-url="http://localhost:3005/lists?tab=following">Seguindo</button>
+                <button class="btn btn-surface nav-btn" data-url="http://localhost:3005/settings">Configurações</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="tab-actions" class="tab-content">
+        <div class="nav-section">
+            <button class="btn btn-surface action-btn" data-action="hunter_engine">Hunter Engine</button>
+            <button class="btn btn-surface action-btn" data-action="followers_manager">Smart Clean</button>
+            <button class="btn btn-surface action-btn" data-action="sync_followers">Ajustar Seguidores</button>
+            <button class="btn btn-surface action-btn" data-action="avatar_sync">Sync Fotos</button>
+            <button class="btn btn-surface action-btn" data-action="self_healing">Self Healing</button>
+        </div>
+    </div>
+
+    <div class="info">
+        v3.1.0 · Local Node (Porta 7432)
+    </div>
+
+    <script src="popup.js"></script>
+</body>
+</html>

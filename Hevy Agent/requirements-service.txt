@@ -1,0 +1,2 @@
+# Dependências adicionais para hevy_service.py
+psutil>=5.9.0
