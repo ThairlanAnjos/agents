@@ -66,7 +66,7 @@ def main():
             avatar_sync.main()
         elif args.script == "engagement_sync":
             from scripts import engagement_sync
-            engagement_sync.sync_engagement()
+            engagement_sync.sync_engagement_now()
     finally:
         set_run_status(args.script, "idle")
 
