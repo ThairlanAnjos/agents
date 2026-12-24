@@ -74,7 +74,7 @@ async function discoverServices() {
     await loadCloudConfig();
     if (cloudBaseUrl) {
         activeServerUrl = cloudBaseUrl;
-        activeDashboardUrl = `${cloudBaseUrl}/hevy`;
+        activeDashboardUrl = `${cloudBaseUrl}/agents/hevy`;
         return;
     }
     // 1. Descobrir Servidor API
