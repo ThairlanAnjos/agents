@@ -36,6 +36,7 @@ def main():
         "workout_follower",
         "avatar_sync",
         "engagement_sync",
+        "shapelist_sync",
     ])
     parser.add_argument("--target", default=None)
     parser.add_argument("--limit", default=None)
@@ -67,6 +68,9 @@ def main():
         elif args.script == "engagement_sync":
             from scripts import engagement_sync
             engagement_sync.sync_engagement_now()
+        elif args.script == "shapelist_sync":
+            from scripts import shapelist_analyzer
+            shapelist_analyzer.run(target_username=args.target or None)
     finally:
         set_run_status(args.script, "idle")
 

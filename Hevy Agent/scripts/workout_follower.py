@@ -389,15 +389,15 @@ def main(cli_url=None):
 
     following = get_following(my_username, headers) if my_username else set()
     
-    # Sincroniza a lista de seguindo para o dashboard
+    # Sincroniza a lista de seguindo para o dashboard (local + Supabase)
     if following:
         FOLLOWING_PATH = ROOT_DIR / "data" / "last_following.json"
-        FOLLOWING_PATH.parent.mkdir(parents=True, exist_ok=True)
         try:
-            with open(FOLLOWING_PATH, 'w', encoding='utf-8') as f:
-                json.dump(list(following), f, indent=2, ensure_ascii=False)
+            from scripts.supabase_store import save_store
+            save_store("last_following", FOLLOWING_PATH, list(following))
             print(f"[*] Lista de seguindo sincronizada ({len(following)} usuários).")
-        except: pass
+        except Exception:
+            pass
 
     # Ordenação Inteligente:
     # 1. Comentadores

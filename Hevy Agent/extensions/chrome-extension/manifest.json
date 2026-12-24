@@ -13,7 +13,7 @@
     "https://hevy.com/*",
     "https://*.hevy.com/*",
     "https://api.hevyapp.com/*",
-    "https://*.vercel.app/*",
+    "https://*/*",
     "http://localhost:7432/*",
     "http://localhost:7433/*",
     "http://localhost:8000/*",

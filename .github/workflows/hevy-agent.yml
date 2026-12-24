@@ -15,6 +15,7 @@ on:
           - workout_follower
           - avatar_sync
           - engagement_sync
+          - shapelist_sync
       target:
         description: "Username alvo (usado pelo profile_follower)"
         required: false

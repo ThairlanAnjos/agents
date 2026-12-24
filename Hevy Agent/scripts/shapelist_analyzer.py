@@ -50,6 +50,14 @@ API_KEY_WEB = "shelobs_hevy_web"
 
 def load_json(path, default):
     p = Path(path)
+    from scripts.supabase_store import load_store
+    kv_map = {
+        "shapelist.json": "shapelist",
+        "session.json": "session",
+        "avatars.json": "avatars",
+    }
+    if p.name in kv_map:
+        return load_store(kv_map[p.name], p, default)
     if p.exists():
         try:
             return json.loads(p.read_text(encoding="utf-8"))
@@ -366,9 +374,14 @@ def run(target_username=None):
         # 3. Consolidação do dossiê
         dossier = build_profile_dossier(username, public_data, raw_workouts)
 
-        # 4. Salvar dossiê
+        # 4. Salvar dossiê (local + Supabase)
         out_file = OUTPUT_DIR / f"{username}_summary.json"
         save_json(out_file, dossier)
+        try:
+            from scripts.supabase_store import dossier_set
+            dossier_set(username, dossier)
+        except Exception:
+            pass
 
         print(f"    ✓ Dossiê gerado com sucesso!")
         print(f"    → {dossier['volume']['total_workouts']} treinos | {dossier['volume']['avg_per_week']}x/sem | {len(dossier['top_exercises'])} exercícios mapeados")
@@ -387,10 +400,9 @@ def run(target_username=None):
         from scripts.log_writer import write_log
         ok_count = sum(1 for r in results if r.get("ok"))
         write_log(
-            mission_type="shape_list_sync",
-            count_main=ok_count,
-            count_secondary=len(usernames),
-            extra={"profiles_synced": ok_count, "profiles_total": len(usernames)},
+            script="shapelist_sync",
+            stats={"profiles_synced": ok_count, "profiles_total": len(usernames)},
+            actions=[],
         )
     except Exception:
         pass

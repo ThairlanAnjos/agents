@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
@@ -7,34 +7,34 @@
 </head>
 <body>
     <div class="header">
-        <img src="icon48.png" alt="Logo">
-        <div class="header-text">
-            <h1>Hevy Agent</h1>
-            <p>Painel de Controle</p>
+        <div class="header-left">
+            <img src="icon48.png" alt="Logo">
+            <div class="header-text">
+                <h1>Hevy Agent</h1>
+                <p id="headerSubtitle">Status da Conexão</p>
+            </div>
         </div>
+        <button id="settingsToggleBtn" class="icon-btn" title="Configurações" aria-label="Configurações">
+            <svg id="settingsIcon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
     </div>
 
-    <div class="tabs">
-        <button class="tab-btn active" data-tab="tab-status">Status</button>
-        <button class="tab-btn" data-tab="tab-nav">Navegação</button>
-        <button class="tab-btn" data-tab="tab-actions">Ações</button>
-    </div>
-
-    <div id="tab-status" class="tab-content active">
+    <!-- Tela principal: apenas Status -->
+    <div id="viewStatus" class="view-panel active">
         <div id="statusBox" class="status-box offline">
             <div class="status-indicator"></div>
             <div class="status-info">
                 <div class="status-text">Status: <span id="statusText">Verificando...</span></div>
                 <div class="status-detail">
-                    Servidor: <span class="dot-indicator" id="serverDot"></span> <span id="serverStatus">offline</span> · 
-                    Dashboard: <span class="dot-indicator" id="dashboardDot"></span> <span id="dashboardStatus">offline</span>
+                    Conexão: <span class="dot-indicator" id="serverDot"></span> <span id="serverStatus">offline</span>
+                    <span id="dashboardDetail"> · Painel: <span class="dot-indicator" id="dashboardDot"></span> <span id="dashboardStatus">offline</span></span>
                 </div>
             </div>
         </div>
 
         <button id="startBtn" class="btn btn-primary">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>
-            <span>Iniciar Serviços</span>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+            <span>Renovar Token</span>
         </button>
 
         <div class="nav-section" id="executionSection" style="display: none;">
@@ -42,41 +42,31 @@
             <div class="info-box" id="executionList"></div>
         </div>
 
-        <div class="nav-section">
-            <button class="btn btn-surface nav-btn" data-url="https://hevy.com/">
-                <span>Abrir Hevy.com</span>
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
-            </button>
-        </div>
+        <button class="btn btn-surface" id="openHevyBtn">
+            <span>Abrir Hevy.com</span>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
+        </button>
     </div>
 
-    <div id="tab-nav" class="tab-content">
-        <div class="nav-section">
-            <div class="nav-grid">
-                <button class="btn btn-surface nav-btn" data-url="http://localhost:3005/">Overview</button>
-                <button class="btn btn-surface nav-btn" data-url="http://localhost:3005/lists?tab=shapelist">Shapelist</button>
-                <button class="btn btn-surface nav-btn" data-url="http://localhost:3005/lists?tab=hunterlist">Hunterlist</button>
-                <button class="btn btn-surface nav-btn" data-url="http://localhost:3005/lists?tab=whitelist">Whitelist</button>
-                <button class="btn btn-surface nav-btn" data-url="http://localhost:3005/lists?tab=blacklist">Blacklist</button>
-                <button class="btn btn-surface nav-btn" data-url="http://localhost:3005/lists?tab=frozen">Frozen List</button>
-                <button class="btn btn-surface nav-btn" data-url="http://localhost:3005/lists?tab=following">Seguindo</button>
-                <button class="btn btn-surface nav-btn" data-url="http://localhost:3005/settings">Configurações</button>
+    <!-- Tela de Configurações (Nuvem) -->
+    <div id="viewSettings" class="view-panel">
+        <div class="cloud-card">
+            <div class="cloud-field">
+                <label for="cloudUrlInput">URL do Life OS</label>
+                <input id="cloudUrlInput" type="url" placeholder="https://seu-life-os.vercel.app" autocomplete="off">
             </div>
+            <div class="cloud-field">
+                <label for="cloudSecretInput">Chave da Extensão</label>
+                <input id="cloudSecretInput" type="password" placeholder="HEVY_EXTENSION_SECRET" autocomplete="off">
+            </div>
+            <div id="cloudFeedback" class="cloud-feedback" style="display: none;"></div>
+            <button id="saveCloudBtn" class="btn btn-primary">Salvar e Conectar</button>
+            <button id="resetLocalBtn" class="btn btn-surface">Usar Modo Local (Porta 7432)</button>
         </div>
     </div>
 
-    <div id="tab-actions" class="tab-content">
-        <div class="nav-section">
-            <button class="btn btn-surface action-btn" data-action="hunter_engine">Hunter Engine</button>
-            <button class="btn btn-surface action-btn" data-action="followers_manager">Smart Clean</button>
-            <button class="btn btn-surface action-btn" data-action="sync_followers">Ajustar Seguidores</button>
-            <button class="btn btn-surface action-btn" data-action="avatar_sync">Sync Fotos</button>
-            <button class="btn btn-surface action-btn" data-action="self_healing">Self Healing</button>
-        </div>
-    </div>
-
-    <div class="info">
-        v3.1.0 · Local Node (Porta 7432)
+    <div class="info" id="footerModeInfo">
+        v3.3.0 · Verificando modo...
     </div>
 
     <script src="popup.js"></script>

@@ -12,10 +12,34 @@ let extensionSecret = ""; // Deve bater com HEVY_EXTENSION_SECRET na Vercel
 
 async function loadCloudConfig() {
     try {
-        const stored = await chrome.storage.local.get(["cloudBaseUrl", "extensionSecret"]);
-        cloudBaseUrl = (stored.cloudBaseUrl || "").replace(/\/+$/, "");
-        extensionSecret = stored.extensionSecret || "";
+        const synced = chrome.storage.sync
+            ? await chrome.storage.sync.get(["cloudBaseUrl", "extensionSecret"])
+            : {};
+        const local = await chrome.storage.local.get(["cloudBaseUrl", "extensionSecret"]);
+        const rawUrl = synced.cloudBaseUrl || local.cloudBaseUrl || "";
+        const rawSecret = synced.extensionSecret || local.extensionSecret || "";
+        cloudBaseUrl = rawUrl.trim().replace(/\/+$/, "");
+        extensionSecret = rawSecret.trim();
     } catch (e) {}
+}
+
+async function saveCloudConfig(url, secret) {
+    cloudBaseUrl = (url || "").trim().replace(/\/+$/, "");
+    extensionSecret = (secret || "").trim();
+    const data = { cloudBaseUrl, extensionSecret };
+    try {
+        await chrome.storage.local.set(data);
+        if (chrome.storage.sync) {
+            await chrome.storage.sync.set(data);
+        }
+    } catch (e) {}
+    lastSyncedToken = null;
+    await discoverServices();
+    const online = await isServerOnline();
+    if (online) {
+        await syncSessionFromCookies();
+    }
+    return { ok: true, online, isCloud: Boolean(cloudBaseUrl), serverUrl: activeServerUrl, dashboardUrl: activeDashboardUrl };
 }
 
 function getApiBase() {
@@ -124,6 +148,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         handlePostSession(message).then(sendResponse);
         return true;
     }
+    if (message.action === "getCloudConfig") {
+        loadCloudConfig().then(() => sendResponse({ cloudBaseUrl, extensionSecret }));
+        return true;
+    }
+    if (message.action === "saveCloudConfig") {
+        saveCloudConfig(message.cloudBaseUrl, message.extensionSecret).then(sendResponse);
+        return true;
+    }
+    if (message.action === "forceSyncSession") {
+        lastSyncedToken = null;
+        syncSessionFromCookies().then((ok) => sendResponse({ ok }));
+        return true;
+    }
 });
 
 let lastSyncedToken = null;
@@ -191,8 +228,9 @@ async function getHevyAccessTokenCookie() {
 async function syncSessionFromCookies() {
     const cookieToken = await getHevyAccessTokenCookie();
     if (cookieToken) {
-        await pushTokenToServer(cookieToken, "chrome_extension_cookie");
+        return await pushTokenToServer(cookieToken, "chrome_extension_cookie");
     }
+    return false;
 }
 
 async function handlePostSession(message) {
@@ -220,8 +258,12 @@ async function handlePostSession(message) {
 async function handleFetchLists() {
     if (!activeServerUrl) return { success: false };
     try {
-        const res = await fetch(`${activeServerUrl}/lists`, { signal: AbortSignal.timeout(3000) });
-        if (!res.ok) throw new Error("HTTP error");
+        const url = cloudBaseUrl ? `${getApiBase()}/lists` : `${activeServerUrl}/lists`;
+        const res = await fetch(url, {
+            headers: getApiHeaders(),
+            signal: AbortSignal.timeout(5000),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         data.success = true;
         return data;
@@ -233,11 +275,12 @@ async function handleFetchLists() {
 async function handlePostLists(message) {
     if (!activeServerUrl) return { success: false };
     try {
-        const res = await fetch(`${activeServerUrl}/update`, {
+        const url = cloudBaseUrl ? `${getApiBase()}/update` : `${activeServerUrl}/update`;
+        const res = await fetch(url, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: getApiHeaders(),
             body: JSON.stringify(message.data),
-            signal: AbortSignal.timeout(3000),
+            signal: AbortSignal.timeout(5000),
         });
         return { success: res.ok };
     } catch (e) {
@@ -276,14 +319,19 @@ async function handleGetRunningStatus() {
 async function handleTriggerScript(scriptName) {
     if (!activeServerUrl) return { success: false, message: "Offline" };
     try {
+        const cloudScriptMap = {
+            followers_manager: "smart_clean",
+            sync_followers: "self_healing",
+        };
+        const mappedScript = cloudBaseUrl ? (cloudScriptMap[scriptName] || scriptName) : scriptName;
         const url = cloudBaseUrl
             ? `${getApiBase()}/actions/trigger`
             : `${activeServerUrl}/api/actions/trigger/${scriptName}`;
         const res = await fetch(url, {
             method: "POST",
             headers: getApiHeaders(),
-            body: JSON.stringify({ script: scriptName }),
-            signal: AbortSignal.timeout(5000),
+            body: JSON.stringify({ script: mappedScript }),
+            signal: AbortSignal.timeout(8000),
         });
         return { success: res.ok };
     } catch (e) {
@@ -312,12 +360,22 @@ async function handleStartServices() {
 async function handleCheckStatus() {
     await discoverServices();
     const server = await isServerOnline();
-    return { server, dashboard: true, serverUrl: activeServerUrl };
+    return {
+        server,
+        dashboard: cloudBaseUrl ? server : true,
+        serverUrl: activeServerUrl,
+        dashboardUrl: activeDashboardUrl,
+        isCloud: Boolean(cloudBaseUrl),
+    };
 }
 
 async function isServerOnline() {
     try {
-        const res = await fetch(`${activeServerUrl}/health`, { signal: AbortSignal.timeout(1500) });
+        const url = cloudBaseUrl ? `${getApiBase()}/health` : `${activeServerUrl}/health`;
+        const res = await fetch(url, {
+            headers: getApiHeaders(),
+            signal: AbortSignal.timeout(3500),
+        });
         return res.ok;
     } catch (e) { return false; }
 }
