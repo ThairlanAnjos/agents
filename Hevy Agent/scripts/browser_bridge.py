@@ -28,7 +28,7 @@ def validate_token(token):
     if not token or len(token) < 10:
         return False
     
-    url = "https://api.hevyapp.com/users/current"
+    url = "https://api.hevyapp.com/account"
     headers = {
         "authorization": f"Bearer {token}",
         "x-api-key": "shelobs_hevy_web",

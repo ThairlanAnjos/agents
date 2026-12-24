@@ -447,7 +447,7 @@ def run_engine(mode="normal"):
     # 2. Identifica o usuário logado
     my_username = session.get("username")
     if not my_username or my_username in ("logado", "unknown"):
-        data = api_get(f"{API_BASE}/users/current", headers, "Meu perfil")
+        data = api_get(f"{API_BASE}/account", headers, "Meu perfil")
         if isinstance(data, list) and data:
             data = data[0]
         if isinstance(data, dict):

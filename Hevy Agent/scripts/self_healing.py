@@ -89,7 +89,7 @@ def main():
     # Fallback para detectar o username atual se vier genérico ou desconhecido
     if my_username in (None, 'current', 'logado', 'unknown'):
         try:
-            r = requests.get("https://api.hevyapp.com/users/current", headers=headers, timeout=5)
+            r = requests.get("https://api.hevyapp.com/account", headers=headers, timeout=5)
             if r.status_code == 200:
                 data = r.json()
                 if isinstance(data, list) and data:
@@ -139,7 +139,13 @@ def main():
             followers_list.append(u)
             followers_set.add(u)
 
-    # 4. Atualiza os caches locais + Supabase (substitui a tarefa de sync_followers)
+    # 4. GUARD: Se ambas as listas vierem vazias, não sobrescreve cache nem follow_history
+    if len(following_list) == 0 and len(followers_list) == 0:
+        print(f"[!] API retornou 0 seguindo e 0 seguidores para @{my_username}. Abortando sem sobrescrever o cache.")
+        write_crash_log("self_healing", "Listas vazias da API", f"@{my_username} retornou 0 seguindo e 0 seguidores.")
+        return
+
+    # 4.1 Atualiza os caches locais + Supabase (substitui a tarefa de sync_followers)
     try:
         from scripts.supabase_store import save_store
         save_store("last_following", "data/last_following.json", following_list)

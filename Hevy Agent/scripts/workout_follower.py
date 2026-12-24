@@ -194,7 +194,7 @@ def get_comments(workout_id, headers):
     return {}
 
 def get_my_username(headers):
-    data = api_get(f"{API_BASE}/users/current", headers, "Username atual")
+    data = api_get(f"{API_BASE}/account", headers, "Username atual")
     if isinstance(data, list) and data:
         data = data[0]
     if isinstance(data, dict):

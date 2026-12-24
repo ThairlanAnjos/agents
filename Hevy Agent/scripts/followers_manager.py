@@ -118,7 +118,7 @@ def run_manager():
     # Valida via API
     print("[*] Validando token capturado...")
     try:
-        user_resp = requests.get("https://api.hevyapp.com/users/current", headers=headers, timeout=10)
+        user_resp = requests.get("https://api.hevyapp.com/account", headers=headers, timeout=10)
         if user_resp.status_code == 200:
             user_data = user_resp.json()
             if isinstance(user_data, list) and len(user_data) > 0:

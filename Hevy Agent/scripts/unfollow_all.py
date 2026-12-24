@@ -41,7 +41,7 @@ def main():
     if my_username in (None, 'current', 'logado', 'unknown'):
         try:
             import requests
-            r = requests.get("https://api.hevyapp.com/users/current", headers=headers, timeout=5)
+            r = requests.get("https://api.hevyapp.com/account", headers=headers, timeout=5)
             if r.status_code == 200:
                 data = r.json()
                 if isinstance(data, list) and data:

@@ -184,7 +184,7 @@ def main():
     if headers:
         print("[*] Validando token...", end=" ", flush=True)
         try:
-            check = requests.get(f"{API_BASE}/users/current", headers=headers, timeout=5)
+            check = requests.get(f"{API_BASE}/account", headers=headers, timeout=5)
             if check.status_code == 200:
                 print("OK!")
                 api_available = True

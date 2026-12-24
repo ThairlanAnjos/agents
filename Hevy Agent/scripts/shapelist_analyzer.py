@@ -10,7 +10,7 @@ Estratégia Inteligente:
    - Baixa os detalhes de todas as rotinas públicas (routine_with_short_id)
    - Extrai e ranqueia todos os exercícios, séries e divisões (Splits)
 2. Enriquecimento Histórico (Se houver Token Válido):
-   - Testa token com users/current
+   - Testa token com /account
    - Se válido, puxa histórico de treinos via user_workouts_paged
 3. Salva dossiê analítico em data/shapelist/<username>_summary.json
 4. Atualiza config/avatars.json e logs/history.json
@@ -94,7 +94,7 @@ def get_auth_headers():
     
     # Validação rápida de 2 segundos
     try:
-        r = requests.get(f"{API_BASE}/users/current", headers=headers, timeout=3)
+        r = requests.get(f"{API_BASE}/account", headers=headers, timeout=3)
         if r.status_code == 200:
             return headers
     except Exception:

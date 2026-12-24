@@ -205,7 +205,7 @@ def sync_engagement_now() -> dict:
     username = session.get("username")
     if not username or username in ("current", "logado", "unknown"):
         r = requests.get(
-            f"{API_BASE}/users/current",
+            f"{API_BASE}/account",
             headers={"authorization": f"Bearer {token}", "x-api-key": "shelobs_hevy_web"},
             timeout=5,
         )
