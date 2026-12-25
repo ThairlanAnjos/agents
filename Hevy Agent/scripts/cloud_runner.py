@@ -1,8 +1,10 @@
 """
-cloud_runner.py — Entrypoint unificado para rodar scripts do Hevy Agent no GitHub Actions.
+cloud_runner.py — Entrypoint unificado para rodar scripts e rotinas encadeadas do Hevy Agent no GitHub Actions.
 Garante status em `hevy_runs`, HEVY_RUN_START_TS e limpeza em caso de erro.
 
 Uso:
+  python -m scripts.cloud_runner daily_sync      # self_healing -> engagement_sync -> avatar_sync
+  python -m scripts.cloud_runner hunter_combo    # self_healing -> hunter_engine -> avatar_sync
   python -m scripts.cloud_runner self_healing
   python -m scripts.cloud_runner smart_clean
   python -m scripts.cloud_runner hunter_engine
@@ -10,6 +12,7 @@ Uso:
   python -m scripts.cloud_runner workout_follower --workout-url https://hevy.com/workout/...
   python -m scripts.cloud_runner avatar_sync
   python -m scripts.cloud_runner engagement_sync
+  python -m scripts.cloud_runner shapelist_sync --target tutamensetamon
 """
 
 import argparse
@@ -26,9 +29,55 @@ os.environ["HEVY_RUN_START_TS"] = str(time.time())
 from scripts.supabase_store import set_run_status
 
 
+def _run_step(name: str, args):
+    os.environ["HEVY_RUN_START_TS"] = str(time.time())
+    if name == "self_healing":
+        from scripts import self_healing
+        self_healing.main()
+    elif name == "smart_clean":
+        from scripts import followers_manager
+        followers_manager.main()
+    elif name == "hunter_engine":
+        from scripts import hunter_engine
+        hunter_engine.main()
+    elif name == "profile_follower":
+        from scripts import profile_follower
+        profile_follower.main(args.target, args.limit)
+    elif name == "workout_follower":
+        from scripts import workout_follower
+        if args.workout_url:
+            sys.argv = ["workout_follower.py", args.workout_url]
+        workout_follower.main()
+    elif name == "avatar_sync":
+        from scripts import avatar_sync
+        avatar_sync.main()
+    elif name == "engagement_sync":
+        from scripts import engagement_sync
+        engagement_sync.sync_engagement_now()
+    elif name == "shapelist_sync":
+        from scripts import shapelist_analyzer
+        shapelist_analyzer.run(target_username=args.target or None)
+
+
+def _run_chain(steps: list[str], args):
+    for idx, step in enumerate(steps, 1):
+        print(f"\n{'='*60}")
+        print(f"  [ROTINA {idx}/{len(steps)}] Executando: {step}")
+        print(f"{'='*60}")
+        set_run_status(step, "running")
+        try:
+            _run_step(step, args)
+        except Exception as e:
+            print(f"[!] Erro na etapa {step}: {e}")
+        finally:
+            set_run_status(step, "idle")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Hevy Agent Cloud Runner")
     parser.add_argument("script", choices=[
+        "daily_sync",
+        "hunter_combo",
         "self_healing",
         "smart_clean",
         "hunter_engine",
@@ -45,32 +94,12 @@ def main():
 
     set_run_status(args.script, "running")
     try:
-        if args.script == "self_healing":
-            from scripts import self_healing
-            self_healing.main()
-        elif args.script == "smart_clean":
-            from scripts import followers_manager
-            followers_manager.main()
-        elif args.script == "hunter_engine":
-            from scripts import hunter_engine
-            hunter_engine.main()
-        elif args.script == "profile_follower":
-            from scripts import profile_follower
-            profile_follower.main(args.target, args.limit)
-        elif args.script == "workout_follower":
-            from scripts import workout_follower
-            if args.workout_url:
-                sys.argv = ["workout_follower.py", args.workout_url]
-            workout_follower.main()
-        elif args.script == "avatar_sync":
-            from scripts import avatar_sync
-            avatar_sync.main()
-        elif args.script == "engagement_sync":
-            from scripts import engagement_sync
-            engagement_sync.sync_engagement_now()
-        elif args.script == "shapelist_sync":
-            from scripts import shapelist_analyzer
-            shapelist_analyzer.run(target_username=args.target or None)
+        if args.script == "daily_sync":
+            _run_chain(["self_healing", "engagement_sync", "avatar_sync"], args)
+        elif args.script == "hunter_combo":
+            _run_chain(["self_healing", "hunter_engine", "avatar_sync"], args)
+        else:
+            _run_step(args.script, args)
     finally:
         set_run_status(args.script, "idle")
 

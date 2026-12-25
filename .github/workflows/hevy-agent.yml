@@ -8,6 +8,8 @@ on:
         required: true
         type: choice
         options:
+          - daily_sync
+          - hunter_combo
           - self_healing
           - smart_clean
           - hunter_engine
@@ -32,11 +34,11 @@ on:
         type: string
         default: ""
   schedule:
-    # Auto Cura diária às 08:00 BRT (11:00 UTC) para manter listas e SDV atualizados
+    # Rotina diária completa às 08:00 BRT (11:00 UTC): self_healing -> engagement_sync -> avatar_sync
     - cron: "0 11 * * *"
 
 concurrency:
-  group: hevy-agent-${{ github.event.inputs.script || 'self_healing' }}
+  group: hevy-agent-${{ github.event.inputs.script || 'daily_sync' }}
   cancel-in-progress: false
 
 jobs:
@@ -66,7 +68,7 @@ jobs:
 
       - name: Run Hevy Agent script
         run: |
-          SCRIPT="${{ github.event.inputs.script || 'self_healing' }}"
+          SCRIPT="${{ github.event.inputs.script || 'daily_sync' }}"
           ARGS=""
           if [ -n "${{ github.event.inputs.target }}" ]; then
             ARGS="$ARGS --target ${{ github.event.inputs.target }}"
