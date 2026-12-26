@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.env
+.env.local
+sessions/
+*.storage_state.json
+Goodreads Followers/
+Goodreads Sync/
+hardcover-0.5.0/
