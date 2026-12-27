@@ -112,6 +112,10 @@ class GoodreadsWorker:
         if status_lower not in ("active", "done"):
             return {"status": "skipped", "detail": "Status fora do escopo"}
 
+        authors_joined = " ".join(str(a) for a in (book.get("author") or [])).lower()
+        if "augusto cury" in authors_joined:
+            return {"status": "skipped", "detail": "Autor bloqueado (Augusto Cury)"}
+
         page = self._context.new_page()
         try:
             gr_id = _extract_goodreads_id(book)

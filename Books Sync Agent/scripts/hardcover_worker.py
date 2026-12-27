@@ -42,6 +42,28 @@ def _clean_isbn(raw: Any) -> str | None:
     return cleaned if len(cleaned) in (10, 13) else None
 
 
+def _isbn13_to_isbn10(isbn: str | None) -> str | None:
+    if not isbn or len(isbn) != 13 or not isbn.startswith("978") or not isbn.isdigit():
+        return None
+    core = isbn[3:12]
+    total = sum(int(core[i]) * (10 - i) for i in range(9))
+    rem = (11 - (total % 11)) % 11
+    check = "X" if rem == 10 else str(rem)
+    return core + check
+
+
+def _isbn_candidates(raw: Any) -> list[str]:
+    clean = _clean_isbn(raw)
+    if not clean:
+        return []
+    out = [clean]
+    if len(clean) == 13:
+        i10 = _isbn13_to_isbn10(clean)
+        if i10 and i10 not in out:
+            out.append(i10)
+    return out
+
+
 class HardcoverClient:
     def __init__(self, token: str | None = None) -> None:
         raw_token = (token or os.environ.get("HARDCOVER_API_TOKEN") or "").strip()
@@ -100,37 +122,43 @@ class HardcoverClient:
         return self.user_id, self.username
 
     def resolve_book_and_edition(
-        self, book: dict[str, Any]
+        self, book: dict[str, Any], refresh_edition: bool = False
     ) -> tuple[int, int | None, str | None, int | None] | None:
         """Retorna (hardcover_book_id, edition_id, slug, edition_pages) ou None."""
         cached_book_id = book.get("hardcover_book_id")
         cached_edition_id = book.get("hardcover_edition_id")
         cached_slug = book.get("hardcover_slug")
-        if cached_book_id:
+        if cached_book_id and cached_edition_id and not refresh_edition:
             return (
                 int(cached_book_id),
-                int(cached_edition_id) if cached_edition_id else None,
+                int(cached_edition_id),
                 str(cached_slug) if cached_slug else None,
                 int(book["page_count"]) if book.get("page_count") else None,
             )
 
-        # 1. Busca exata por ISBN-13 / ISBN-10
-        isbn = _clean_isbn(book.get("isbn"))
-        if isbn:
+        # 1. Busca exata por ISBN-13 e ISBN-10 convertido
+        isbns = _isbn_candidates(book.get("isbn"))
+        if isbns:
             q_isbn = """
-            query FindByIsbn($isbn: String!) {
+            query FindByIsbns($isbns: [String!]) {
               editions(
                 where: {
                   _or: [
-                    { isbn_13: { _eq: $isbn } },
-                    { isbn_10: { _eq: $isbn } }
+                    { isbn_13: { _in: $isbns } },
+                    { isbn_10: { _in: $isbns } }
                   ]
                 }
                 order_by: { users_count: desc_nulls_last }
-                limit: 5
+                limit: 8
               ) {
                 id
                 pages
+                isbn_13
+                isbn_10
+                language {
+                  code2
+                  code3
+                }
                 book {
                   id
                   slug
@@ -140,9 +168,22 @@ class HardcoverClient:
               }
             }
             """
-            data = self.graphql(q_isbn, {"isbn": isbn})
+            data = self.graphql(q_isbn, {"isbns": isbns})
             editions = data.get("editions") or []
-            for ed in editions:
+            # Prioriza idioma pb/pob (PT-BR) ou pt/por
+            editions_sorted = sorted(
+                editions,
+                key=lambda ed: (
+                    0
+                    if (ed.get("language") or {}).get("code2") == "pb"
+                    or (ed.get("language") or {}).get("code3") == "pob"
+                    else 1
+                    if (ed.get("language") or {}).get("code2") == "pt"
+                    or (ed.get("language") or {}).get("code3") == "por"
+                    else 2
+                ),
+            )
+            for ed in editions_sorted:
                 b_obj = ed.get("book")
                 if b_obj and b_obj.get("id"):
                     return (
@@ -285,7 +326,7 @@ class HardcoverClient:
         if not best_id or best_score < 0.52:
             return None
 
-        # Carrega detalhes do livro e prioriza edição em português (por/pt)
+        # Carrega detalhes do livro e prioriza edição em português brasileiro (pb/pob -> pt/por)
         q_book = """
         query BookById($id: Int!) {
           books_by_pk(id: $id) {
@@ -294,11 +335,12 @@ class HardcoverClient:
             pages
             editions(
               order_by: { users_count: desc_nulls_last }
-              limit: 15
+              limit: 25
             ) {
               id
               pages
               isbn_13
+              isbn_10
               language {
                 code2
                 code3
@@ -315,9 +357,15 @@ class HardcoverClient:
         chosen_ed = None
         for ed in editions:
             lang = ed.get("language") or {}
-            if lang.get("code2") == "pt" or lang.get("code3") == "por":
+            if lang.get("code2") == "pb" or lang.get("code3") == "pob":
                 chosen_ed = ed
                 break
+        if not chosen_ed:
+            for ed in editions:
+                lang = ed.get("language") or {}
+                if lang.get("code2") == "pt" or lang.get("code3") == "por":
+                    chosen_ed = ed
+                    break
         if not chosen_ed and editions:
             chosen_ed = editions[0]
 
@@ -411,7 +459,7 @@ def sync_book_to_hardcover(
     if status_lower not in ("active", "done"):
         return {"status": "skipped", "detail": f"Status '{status_lower}' fora do escopo"}
 
-    resolved = client.resolve_book_and_edition(book)
+    resolved = client.resolve_book_and_edition(book, refresh_edition=is_backfill)
     if not resolved:
         err = "Livro não encontrado no catálogo do Hardcover"
         update_book_sync_state(
@@ -648,3 +696,77 @@ def sync_book_to_hardcover(
         "detail": f"{detail} -> hardcover #{hc_book_id}",
         "external_id": str(hc_book_id),
     }
+
+
+def reconcile_removed_hardcover_books(
+    client: HardcoverClient, eligible_books: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """
+    Garante que o Hardcover reflita exatamente os livros elegíveis (active/done) do Life OS,
+    removendo qualquer user_book cujo livro foi apagado ou movido para fora de active/done,
+    ou cujo autor seja bloqueado (ex.: Augusto Cury).
+    """
+    user_id, _ = client.verify_me()
+    allowed_hc_ids = {
+        int(b["hardcover_book_id"])
+        for b in eligible_books
+        if b.get("hardcover_book_id")
+    }
+    q = """
+    query AllMyBooks($userId: Int!) {
+      user_books(where: { user_id: { _eq: $userId } }) {
+        id
+        book_id
+        status_id
+        book {
+          title
+          contributions {
+            author {
+              name
+            }
+          }
+        }
+      }
+    }
+    """
+    rows = client.graphql(q, {"userId": user_id}).get("user_books") or []
+    removed_actions: list[dict[str, Any]] = []
+    m_del = """
+    mutation DeleteUserBook($id: Int!) {
+      delete_user_book(id: $id) {
+        id
+      }
+    }
+    """
+    for ub in rows:
+        ub_id = int(ub["id"])
+        b_id = int(ub["book_id"])
+        b_obj = ub.get("book") or {}
+        b_title = str(b_obj.get("title") or f"#{b_id}")
+        authors_str = " ".join(
+            str((c.get("author") or {}).get("name") or "")
+            for c in (b_obj.get("contributions") or [])
+        ).lower()
+
+        is_blocked_author = "augusto cury" in authors_str
+        is_orphan = b_id not in allowed_hc_ids
+
+        if is_blocked_author or is_orphan:
+            client.graphql(m_del, {"id": ub_id})
+            reason = (
+                "Autor bloqueado (Augusto Cury)"
+                if is_blocked_author
+                else "Removido do Life OS (active/done)"
+            )
+            removed_actions.append(
+                {
+                    "book_id": str(b_id),
+                    "title": b_title,
+                    "target": "hardcover",
+                    "status": "synced",
+                    "detail": f"Removido do Hardcover ({reason})",
+                }
+            )
+            time.sleep(0.3)
+    return removed_actions
+

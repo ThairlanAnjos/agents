@@ -25,6 +25,9 @@ def _extract_skoob_id(book: dict[str, Any]) -> str | None:
     if book.get("skoob_id"):
         return str(book["skoob_id"]).strip()
     link = str(book.get("skoob_link") or "")
+    m_pt = re.search(r"/pt/book/(\d+)", link)
+    if m_pt:
+        return m_pt.group(1)
     m = re.search(r"-(\d+)(?:ed\d+)?\.html", link)
     if m:
         return m.group(1)
@@ -111,12 +114,18 @@ class SkoobWorker:
         if status_lower not in ("active", "done"):
             return {"status": "skipped", "detail": "Status fora do escopo"}
 
+        authors_joined = " ".join(str(a) for a in (book.get("author") or [])).lower()
+        if "augusto cury" in authors_joined:
+            return {"status": "skipped", "detail": "Autor bloqueado (Augusto Cury)"}
+
         page = self._context.new_page()
         try:
             skoob_link = str(book.get("skoob_link") or "").strip()
             skoob_id = _extract_skoob_id(book)
 
-            if skoob_link:
+            if skoob_id and not skoob_link:
+                target_url = f"https://www.skoob.com.br/pt/book/{skoob_id}"
+            elif skoob_link:
                 target_url = skoob_link
             else:
                 q = str(book.get("isbn") or book.get("name") or "").strip()

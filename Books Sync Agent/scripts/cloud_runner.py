@@ -19,7 +19,11 @@ if sys.stdout.encoding != "utf-8":
     sys.stdout.reconfigure(encoding="utf-8")
 
 from scripts.goodreads_worker import GoodreadsWorker
-from scripts.hardcover_worker import HardcoverClient, sync_book_to_hardcover
+from scripts.hardcover_worker import (
+    HardcoverClient,
+    reconcile_removed_hardcover_books,
+    sync_book_to_hardcover,
+)
 from scripts.skoob_worker import SkoobWorker
 from scripts.supabase_store import (
     create_run,
@@ -215,6 +219,16 @@ def run_sync(
 
             if touched:
                 stats["books_processed"] += 1
+
+        # Reconciliação de remoções (apenas em execução completa sem filtro de book_id único)
+        if hc_client and not book_id:
+            try:
+                removed = reconcile_removed_hardcover_books(hc_client, books)
+                for r_act in removed:
+                    actions.append(r_act)
+                    print(f"  [HC CLEANUP] {r_act['title']}: {r_act['detail']}")
+            except Exception as exc:
+                print(f"  [!] Falha na reconciliação de órfãos do Hardcover: {exc}")
 
         duration = time.time() - start_ts
         finish_run(
