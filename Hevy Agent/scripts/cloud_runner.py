@@ -31,35 +31,42 @@ from scripts.supabase_store import set_run_status
 
 def _run_step(name: str, args):
     os.environ["HEVY_RUN_START_TS"] = str(time.time())
-    if name == "self_healing":
-        from scripts import self_healing
-        self_healing.main()
-    elif name == "smart_clean":
-        from scripts import followers_manager
-        followers_manager.main()
-    elif name == "hunter_engine":
-        from scripts import hunter_engine
-        hunter_engine.main()
-    elif name == "profile_follower":
-        from scripts import profile_follower
-        profile_follower.main(args.target, args.limit)
-    elif name == "workout_follower":
-        from scripts import workout_follower
-        if args.workout_url:
-            sys.argv = ["workout_follower.py", args.workout_url]
-        workout_follower.main()
-    elif name == "avatar_sync":
-        from scripts import avatar_sync
-        avatar_sync.main()
-    elif name == "engagement_sync":
-        from scripts import engagement_sync
-        engagement_sync.sync_engagement_now()
-    elif name == "shapelist_sync":
-        from scripts import shapelist_analyzer
-        shapelist_analyzer.run(target_username=args.target or None)
+    saved_argv = list(sys.argv)
+    try:
+        # Isola sys.argv para impedir conflito de argparse em sub-scripts (ex.: hunter_engine)
+        sys.argv = [f"{name}.py"]
+        if name == "self_healing":
+            from scripts import self_healing
+            self_healing.main()
+        elif name == "smart_clean":
+            from scripts import followers_manager
+            followers_manager.main()
+        elif name == "hunter_engine":
+            from scripts import hunter_engine
+            hunter_engine.main(argv=[])
+        elif name == "profile_follower":
+            from scripts import profile_follower
+            profile_follower.main(args.target, args.limit)
+        elif name == "workout_follower":
+            from scripts import workout_follower
+            if args.workout_url:
+                sys.argv = ["workout_follower.py", args.workout_url]
+            workout_follower.main()
+        elif name == "avatar_sync":
+            from scripts import avatar_sync
+            avatar_sync.main()
+        elif name == "engagement_sync":
+            from scripts import engagement_sync
+            engagement_sync.sync_engagement_now()
+        elif name == "shapelist_sync":
+            from scripts import shapelist_analyzer
+            shapelist_analyzer.run(target_username=args.target or None)
+    finally:
+        sys.argv = saved_argv
 
 
 def _run_chain(steps: list[str], args):
+    from scripts.log_writer import write_crash_log
     for idx, step in enumerate(steps, 1):
         print(f"\n{'='*60}")
         print(f"  [ROTINA {idx}/{len(steps)}] Executando: {step}")
@@ -67,8 +74,14 @@ def _run_chain(steps: list[str], args):
         set_run_status(step, "running")
         try:
             _run_step(step, args)
-        except Exception as e:
+        except KeyboardInterrupt:
+            raise
+        except BaseException as e:
             print(f"[!] Erro na etapa {step}: {e}")
+            try:
+                write_crash_log(step, f"Falha na rotina encadeada ({step})", str(e))
+            except Exception:
+                pass
         finally:
             set_run_status(step, "idle")
 

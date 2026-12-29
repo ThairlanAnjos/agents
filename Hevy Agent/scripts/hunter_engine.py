@@ -421,7 +421,21 @@ def comment_workout(workout_id, comment_text, headers):
 
 # ─── MAIN ────────────────────────────────────────────────────────────────────
 
-def run_engine(mode="normal"):
+def resolve_mode_from_settings():
+    """Resolve o modo do Hunter Engine a partir das configurações salvas (Supabase / settings.json)."""
+    settings_path = os.path.join(os.path.dirname(__file__), "..", "config", "settings.json")
+    settings_data = load_json(settings_path, {})
+    target = str(settings_data.get("hunter_target", "hunterlist")).strip().lower()
+    action = str(settings_data.get("hunter_action", "like_comment")).strip().lower()
+    if target == "feed":
+        return "likes_feed" if action == "like" else "feed_normal"
+    return "likes_hunter" if action == "like" else "normal"
+
+
+def run_engine(mode=None):
+    if not mode:
+        mode = resolve_mode_from_settings()
+
     print("=" * 60)
     print(f"  HEVY AGENT — HUNTER ENGINE v2.0 [{mode.upper()}]")
     print("=" * 60)
@@ -430,6 +444,7 @@ def run_engine(mode="normal"):
     cb_active, cb_reason = is_circuit_breaker_active()
     if cb_active:
         print(f"[⚡] Disjuntor de segurança ativo: {cb_reason}. Execução adiada.")
+        write_crash_log("hunter_engine", f"Disjuntor ativo ({mode})", cb_reason)
         return
 
     # 1. Conecta ao Hevy
@@ -438,7 +453,9 @@ def run_engine(mode="normal"):
 
     session = run_sync()
     if not session or not session.get("token"):
-        print("[!] Token inválido. Abra hevy.com no Chrome com a extensão ativa.")
+        msg = "Token inválido ou ausente. Abra hevy.com no Chrome com o Web Companion ativo."
+        print(f"[!] {msg}")
+        write_crash_log("hunter_engine", f"Sessão indisponível ({mode})", msg)
         return
 
     token = session["token"]
@@ -755,16 +772,24 @@ def run_engine(mode="normal"):
     print(f"{'=' * 60}")
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Hevy Agent - Hunter Engine")
-    parser.add_argument("--mode", type=str, default="normal", choices=["normal", "likes_hunter", "likes_feed", "feed_normal"], help="Modo de execução do Hunter Engine")
-    args = parser.parse_args()
+def main(mode=None, argv=None):
+    if mode is None:
+        parser = argparse.ArgumentParser(description="Hevy Agent - Hunter Engine")
+        parser.add_argument(
+            "--mode",
+            type=str,
+            default=None,
+            choices=["normal", "likes_hunter", "likes_feed", "feed_normal"],
+            help="Modo de execução do Hunter Engine (padrão: usa hunter_target e hunter_action de settings)",
+        )
+        args = parser.parse_args(argv)
+        mode = args.mode or resolve_mode_from_settings()
 
     try:
-        run_engine(mode=args.mode)
+        run_engine(mode=mode)
     except Exception as e:
         log_error("Crash crítico no Hunter Engine", exc=e)
-        write_crash_log("hunter_engine", f"Falha de Execução ({args.mode})", str(e))
+        write_crash_log("hunter_engine", f"Falha de Execução ({mode})", str(e))
         print(f"\n[CRASH] Hunter Engine abortado: {e}")
 
 if __name__ == "__main__":
