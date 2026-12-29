@@ -212,7 +212,8 @@ def finish_run(
 # que o campo privado `books.notes` jamais transite para fora do Life OS.
 BOOK_SELECT_COLS = (
     "id,name,original_title,author,status,rating,progress,page_count,"
-    "reading_year,started,finished,isbn,publisher,language,goodreads_link,"
+    "reading_year,started,finished,isbn,publisher,language,edition_format,"
+    "publication_date,original_publication_year,amazon_link,goodreads_link,"
     "goodreads_id,skoob_link,skoob_id,review_url,hardcover_book_id,"
     "hardcover_edition_id,hardcover_slug,hardcover_user_book_id,external_sync"
 )
@@ -366,3 +367,56 @@ def resolve_public_review_markdown(
     if not parts:
         return None, reviewed_date
     return "\n\n".join(parts), reviewed_date
+
+
+def upsert_inbox_reminder(
+    reminder_id: str,
+    title: str,
+    description: str,
+    set_name: str = "library",
+    reminder_type: str = "reminder",
+) -> bool:
+    """Cria ou atualiza um alerta acionável na tabela `inbox_reminders` do Life OS."""
+    url, key_secret = get_supabase_config()
+    if not url or not key_secret:
+        return False
+    ts = now_iso()
+    try:
+        r = requests.post(
+            f"{url}/rest/v1/inbox_reminders",
+            params={"on_conflict": "id"},
+            headers=_headers({"Prefer": "resolution=merge-duplicates"}),
+            json={
+                "id": reminder_id,
+                "title": title,
+                "description": description,
+                "date": ts[:10],
+                "set": set_name,
+                "type": reminder_type,
+                "is_read": False,
+                "created_at": ts,
+            },
+            timeout=20,
+        )
+        return r.status_code in (200, 201, 204)
+    except Exception as exc:
+        print(f"[!] upsert_inbox_reminder('{reminder_id}') falhou: {exc}")
+        return False
+
+
+def resolve_inbox_reminder(reminder_id: str) -> bool:
+    """Marca um alerta de `inbox_reminders` como lido após a pendência ser resolvida."""
+    url, key_secret = get_supabase_config()
+    if not url or not key_secret:
+        return False
+    try:
+        r = requests.patch(
+            f"{url}/rest/v1/inbox_reminders",
+            params={"id": f"eq.{reminder_id}"},
+            headers=_headers(),
+            json={"is_read": True},
+            timeout=15,
+        )
+        return r.status_code in (200, 204)
+    except Exception:
+        return False

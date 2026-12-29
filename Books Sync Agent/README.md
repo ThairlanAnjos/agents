@@ -10,6 +10,7 @@ Agente autônomo em nuvem (GitHub Actions + Python) responsável por sincronizar
    - Comentários em eventos `progress` / `note` em `book_reading_history` são publicados como notas/atualizações de leitura.
    - Comentários em eventos `finished` compõem a resenha pública, anexando automaticamente o convite com `review_url` para o artigo no site pessoal quando informado.
 4. **Isolamento de Falhas:** O Hardcover opera 100% via API GraphQL oficial (`HARDCOVER_API_TOKEN`). Goodreads e Skoob operam via Playwright com `storage_state` persistido no cofre `books_agent_kv` (Supabase) — se uma sessão expirar, o painel `/agents/books` sinaliza a renovação sem jamais interromper o Hardcover.
+5. **Catálogo do Hardcover (ASIN + Modo Híbrido):** O worker resolve edições por ISBN-13/ISBN-10, **Amazon ASIN**, Goodreads ID (`book_mappings`) e busca textual. Quando um livro não existe no Hardcover, tenta cadastrá-lo via `insert_book` seguindo os [*Hardcover Librarian Standards*](docs/hardcover-standards.md); se faltar identificador forte ou a API recusar, registra um lembrete no **Inbox do Life OS** (`inbox_reminders`) com o identificador pronto e link direto para `https://hardcover.app/books/new`.
 
 ## Comandos
 

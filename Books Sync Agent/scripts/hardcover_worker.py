@@ -22,12 +22,35 @@ from scripts.supabase_store import (
     kv_set,
     normalize_iso_date,
     now_iso,
+    resolve_inbox_reminder,
     resolve_public_review_markdown,
     update_book_sync_state,
     update_history_entries_sync_state,
+    upsert_inbox_reminder,
 )
 
 HARDCOVER_API_URL = "https://api.hardcover.app/v1/graphql"
+HARDCOVER_ADD_BOOK_URL = "https://hardcover.app/books/new"
+
+# IDs canônicos verificados na API GraphQL do Hardcover (docs/hardcover-standards.md)
+HC_LANG_PT_BR = 185  # Portuguese (BR) — code2: pb, code3: pob
+HC_LANG_PT = 130     # Portuguese — code2: pt, code3: por
+HC_COUNTRY_BR = 33   # Brazil — code2: br
+HC_FORMAT_PHYSICAL = 1
+HC_FORMAT_AUDIO = 2
+HC_FORMAT_EBOOK = 4
+
+_GENERIC_PUBLISHERS = {
+    "independente",
+    "independently published",
+    "self-published",
+    "self published",
+    "autopublicado",
+    "amazon digital services",
+    "amazon digital services llc",
+    "kindle direct publishing",
+    "kdp",
+}
 
 
 def _strip_accents(text: str) -> str:
@@ -62,6 +85,98 @@ def _isbn_candidates(raw: Any) -> list[str]:
         if i10 and i10 not in out:
             out.append(i10)
     return out
+
+
+def _extract_asin(book: dict[str, Any]) -> str | None:
+    link = str(book.get("amazon_link") or "").strip()
+    if not link:
+        return None
+    m = re.search(r"/(?:dp|gp/product|asin)/([A-Za-z0-9]{10})(?:[/?#]|$)", link, re.I)
+    return m.group(1).upper() if m else None
+
+
+def _extract_goodreads_id(book: dict[str, Any]) -> str | None:
+    gr_id = book.get("goodreads_id")
+    if gr_id:
+        return str(gr_id).strip()
+    link = str(book.get("goodreads_link") or "").strip()
+    if link:
+        m = re.search(r"/book/show/(\d+)", link)
+        if m:
+            return m.group(1)
+    return None
+
+
+def _primary_author(book: dict[str, Any]) -> str:
+    authors = book.get("author") or []
+    if isinstance(authors, list) and authors:
+        return str(authors[0]).strip()
+    return str(authors or "").strip()
+
+
+def _is_pt_br_book(book: dict[str, Any], isbns: list[str]) -> bool:
+    lang = _strip_accents(str(book.get("language") or ""))
+    if any(tok in lang for tok in ("pt", "portugues", "brazil", "brasil", "pb")):
+        return True
+    for code in isbns:
+        if code.startswith(("97865", "97885", "85", "65")):
+            return True
+    if "amazon.com.br" in str(book.get("amazon_link") or "").lower():
+        return True
+    return False
+
+
+def _detect_reading_format_id(book: dict[str, Any], asin: str | None, isbns: list[str]) -> int:
+    fmt = _strip_accents(str(book.get("edition_format") or ""))
+    if any(tok in fmt for tok in ("audio", "audible", "audiobook")):
+        return HC_FORMAT_AUDIO
+    if any(tok in fmt for tok in ("ebook", "e-book", "kindle", "digital", "epub")):
+        return HC_FORMAT_EBOOK
+    if asin and asin.startswith("B") and not isbns:
+        return HC_FORMAT_EBOOK
+    return HC_FORMAT_PHYSICAL
+
+
+def _sort_editions_pt_br_first(editions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return sorted(
+        editions,
+        key=lambda ed: (
+            0
+            if (ed.get("language") or {}).get("code2") == "pb"
+            or (ed.get("language") or {}).get("code3") == "pob"
+            else 1
+            if (ed.get("language") or {}).get("code2") == "pt"
+            or (ed.get("language") or {}).get("code3") == "por"
+            else 2
+        ),
+    )
+
+
+def _build_missing_book_inbox_description(book: dict[str, Any], reason: str) -> str:
+    isbns = _isbn_candidates(book.get("isbn"))
+    asin = _extract_asin(book)
+    gr_id = _extract_goodreads_id(book)
+
+    hints: list[str] = []
+    if isbns:
+        hints.append(f"ISBN: {isbns[0]}")
+    if asin:
+        hints.append(f"Amazon ASIN: {asin}")
+    if gr_id:
+        hints.append(f"Goodreads ID: {gr_id}")
+
+    id_part = (
+        f"Use um destes IDs em {HARDCOVER_ADD_BOOK_URL}: {' | '.join(hints)}."
+        if hints
+        else f"Cadastre um ISBN, ASIN ou Goodreads ID no livro e importe em {HARDCOVER_ADD_BOOK_URL}."
+    )
+    author = _primary_author(book)
+    author_tag = f" ({author})" if author else ""
+    return (
+        f"O livro \"{book.get('name') or book.get('id')}\"{author_tag} [{book.get('id')}] "
+        f"não foi encontrado nem pôde ser criado automaticamente no Hardcover ({reason}). "
+        f"{id_part}"
+    )
 
 
 class HardcoverClient:
@@ -169,21 +284,8 @@ class HardcoverClient:
             }
             """
             data = self.graphql(q_isbn, {"isbns": isbns})
-            editions = data.get("editions") or []
-            # Prioriza idioma pb/pob (PT-BR) ou pt/por
-            editions_sorted = sorted(
-                editions,
-                key=lambda ed: (
-                    0
-                    if (ed.get("language") or {}).get("code2") == "pb"
-                    or (ed.get("language") or {}).get("code3") == "pob"
-                    else 1
-                    if (ed.get("language") or {}).get("code2") == "pt"
-                    or (ed.get("language") or {}).get("code3") == "por"
-                    else 2
-                ),
-            )
-            for ed in editions_sorted:
+            editions = _sort_editions_pt_br_first(data.get("editions") or [])
+            for ed in editions:
                 b_obj = ed.get("book")
                 if b_obj and b_obj.get("id"):
                     return (
@@ -193,12 +295,50 @@ class HardcoverClient:
                         ed.get("pages") or b_obj.get("pages"),
                     )
 
+        # 1.2. Busca exata por Amazon ASIN (essencial para eBooks Kindle e livros "user added")
+        asin = _extract_asin(book)
+        if asin:
+            q_asin = """
+            query FindByAsin($asin: String!) {
+              editions(
+                where: { asin: { _eq: $asin } }
+                order_by: { users_count: desc_nulls_last }
+                limit: 8
+              ) {
+                id
+                pages
+                asin
+                language {
+                  code2
+                  code3
+                }
+                book {
+                  id
+                  slug
+                  title
+                  pages
+                }
+              }
+            }
+            """
+            try:
+                editions = _sort_editions_pt_br_first(
+                    self.graphql(q_asin, {"asin": asin}).get("editions") or []
+                )
+                for ed in editions:
+                    b_obj = ed.get("book")
+                    if b_obj and b_obj.get("id"):
+                        return (
+                            int(b_obj["id"]),
+                            int(ed["id"]) if ed.get("id") else None,
+                            b_obj.get("slug"),
+                            ed.get("pages") or b_obj.get("pages"),
+                        )
+            except Exception:
+                pass
+
         # 1.5. Busca canônica por Goodreads ID em book_mappings do Hardcover
-        gr_id = book.get("goodreads_id")
-        if not gr_id and book.get("goodreads_link"):
-            m_gr = re.search(r"/book/show/(\d+)", str(book.get("goodreads_link")))
-            if m_gr:
-                gr_id = m_gr.group(1)
+        gr_id = _extract_goodreads_id(book)
         if gr_id:
             q_map = """
             query FindByGoodreadsMapping($extId: String!) {
@@ -208,6 +348,9 @@ class HardcoverClient:
               ) {
                 book_id
                 edition_id
+                edition {
+                  pages
+                }
                 book {
                   id
                   slug
@@ -223,13 +366,48 @@ class HardcoverClient:
                 )
                 for row in m_rows:
                     b_obj = row.get("book")
+                    ed_obj = row.get("edition") or {}
                     if b_obj and b_obj.get("id"):
                         return (
                             int(b_obj["id"]),
                             int(row["edition_id"]) if row.get("edition_id") else None,
                             b_obj.get("slug"),
-                            b_obj.get("pages"),
+                            ed_obj.get("pages") or b_obj.get("pages"),
                         )
+            except Exception:
+                pass
+
+        # 1.8. Busca exata por slug salvo (útil para livros recém-criados fora da busca geral)
+        if cached_slug:
+            q_slug = """
+            query FindBySlug($slug: String!) {
+              books(where: { slug: { _eq: $slug } }, limit: 1) {
+                id
+                slug
+                pages
+                editions(order_by: { users_count: desc_nulls_last }, limit: 12) {
+                  id
+                  pages
+                  language {
+                    code2
+                    code3
+                  }
+                }
+              }
+            }
+            """
+            try:
+                rows = self.graphql(q_slug, {"slug": str(cached_slug)}).get("books") or []
+                if rows:
+                    b_obj = rows[0]
+                    eds = _sort_editions_pt_br_first(b_obj.get("editions") or [])
+                    chosen = eds[0] if eds else None
+                    return (
+                        int(b_obj["id"]),
+                        int(chosen["id"]) if chosen and chosen.get("id") else None,
+                        b_obj.get("slug"),
+                        (chosen.get("pages") if chosen else None) or b_obj.get("pages"),
+                    )
             except Exception:
                 pass
 
@@ -376,6 +554,197 @@ class HardcoverClient:
             (chosen_ed.get("pages") if chosen_ed else None) or b_data.get("pages"),
         )
 
+    def _resolve_or_create_author(
+        self, author_name: str, country_id: int | None = None
+    ) -> int | None:
+        clean_name = author_name.strip()
+        if not clean_name:
+            return None
+
+        # 1. Busca exata por nome
+        q_exact = """
+        query FindAuthorExact($name: String!) {
+          authors(where: { name: { _eq: $name } }, limit: 3) {
+            id
+            name
+          }
+        }
+        """
+        try:
+            rows = self.graphql(q_exact, {"name": clean_name}).get("authors") or []
+            if rows and rows[0].get("id"):
+                return int(rows[0]["id"])
+        except Exception:
+            pass
+
+        # 2. Busca via search(query_type: "Author") exigindo alta correspondência
+        q_search = """
+        query SearchAuthor($query: String!) {
+          search(query: $query, query_type: "Author", per_page: 5, page: 1) {
+            results
+          }
+        }
+        """
+        norm_target = _strip_accents(clean_name)
+        try:
+            s_out = self.graphql(q_search, {"query": clean_name}).get("search") or {}
+            res = s_out.get("results") or {}
+            hits = res.get("hits") if isinstance(res, dict) else res if isinstance(res, list) else []
+            for hit in hits or []:
+                doc = hit.get("document") if isinstance(hit, dict) and "document" in hit else hit
+                if not isinstance(doc, dict) or not doc.get("id"):
+                    continue
+                if _strip_accents(str(doc.get("name") or "")) == norm_target:
+                    return int(doc["id"])
+        except Exception:
+            pass
+
+        # 3. Criação via insert_author (seguindo Author Standards: sem name_personal, sem bio inventada)
+        m_ins = """
+        mutation CreateAuthor($object: AuthorInputType!) {
+          insert_author(object: $object) {
+            id
+            errors
+          }
+        }
+        """
+        obj: dict[str, Any] = {"name": clean_name}
+        if country_id:
+            obj["country_id"] = country_id
+        try:
+            ins = self.graphql(m_ins, {"object": obj}).get("insert_author") or {}
+            if ins.get("id") and not ins.get("errors"):
+                return int(ins["id"])
+        except Exception:
+            pass
+        return None
+
+    def create_book_in_catalog(
+        self, book: dict[str, Any]
+    ) -> tuple[tuple[int, int | None, str | None, int | None] | None, str | None]:
+        """
+        Modo híbrido inteligente (Hardcover Librarian Standards):
+        Tenta criar o livro + edição via `insert_book(edition: EditionInput)` apenas quando
+        há identificador forte (ISBN-13 ou ASIN) e metadados mínimos confiáveis.
+        Retorna (resolved_tuple, error_reason).
+        """
+        isbns = _isbn_candidates(book.get("isbn"))
+        isbn_13 = next((c for c in isbns if len(c) == 13), None)
+        isbn_10 = next((c for c in isbns if len(c) == 10), None)
+        asin = _extract_asin(book)
+
+        if not isbn_13 and not asin:
+            return None, "sem ISBN-13 ou ASIN confiável para criação automática"
+
+        raw_title = str(book.get("original_title") or book.get("name") or "").strip()
+        author_name = _primary_author(book)
+        page_count = int(book["page_count"]) if book.get("page_count") else None
+        release_date = normalize_iso_date(book.get("publication_date"))
+
+        if not raw_title or not author_name:
+            return None, "título ou autor ausente"
+        if not page_count and not release_date and not book.get("original_publication_year"):
+            return None, "sem contagem de páginas nem data de publicação"
+
+        # Separa subtítulo por ':' seguindo Book Standards
+        title = raw_title
+        subtitle: str | None = None
+        if ":" in raw_title:
+            head, tail = raw_title.split(":", 1)
+            if head.strip() and tail.strip():
+                title = head.strip()
+                subtitle = tail.strip()
+
+        is_br = _is_pt_br_book(book, isbns)
+        country_id = HC_COUNTRY_BR if is_br else None
+        reading_format_id = _detect_reading_format_id(book, asin, isbns)
+
+        dto: dict[str, Any] = {
+            "title": title,
+            "reading_format_id": reading_format_id,
+        }
+        if subtitle:
+            dto["subtitle"] = subtitle
+        if isbn_13:
+            dto["isbn_13"] = isbn_13
+        if isbn_10:
+            dto["isbn_10"] = isbn_10
+        if asin:
+            dto["asin"] = asin
+        if not isbn_13 and not isbn_10:
+            dto["no_isbn"] = True
+        if page_count and page_count > 0:
+            dto["page_count"] = page_count
+        if release_date:
+            dto["release_date"] = release_date
+        if is_br:
+            dto["language_id"] = HC_LANG_PT_BR
+            dto["country_id"] = HC_COUNTRY_BR
+
+        ed_fmt = str(book.get("edition_format") or "").strip()
+        if ed_fmt:
+            dto["edition_format"] = ed_fmt
+
+        # Nota (Edition Standards): não enviamos publisher_id genérico para autopublicados;
+        # resolvemos ou criamos o autor para vincular em `contributions`.
+        author_id = self._resolve_or_create_author(author_name, country_id=country_id)
+        if author_id:
+            dto["contributions"] = [{"author_id": author_id, "contribution": "Author"}]
+
+        m_insert_book = """
+        mutation InsertBookToCatalog($edition: EditionInput!) {
+          insert_book(edition: $edition) {
+            id
+            created
+            matched_by
+            throttled
+            errors
+            edition {
+              id
+              pages
+              book_id
+              book {
+                id
+                slug
+                pages
+              }
+            }
+          }
+        }
+        """
+        try:
+            res = (
+                self.graphql(m_insert_book, {"edition": {"dto": dto}}).get(
+                    "insert_book"
+                )
+                or {}
+            )
+        except Exception as exc:
+            return None, f"API recusou insert_book ({str(exc)[:140]})"
+
+        if res.get("throttled"):
+            return None, "limite diário de criação no Hardcover atingido (throttled)"
+        if res.get("errors"):
+            errs = "; ".join(str(e) for e in res["errors"])
+            return None, f"Hardcover insert_book: {errs[:140]}"
+
+        ed_obj = res.get("edition") or {}
+        b_obj = ed_obj.get("book") or {}
+        hc_book_id = b_obj.get("id") or ed_obj.get("book_id")
+        hc_edition_id = ed_obj.get("id") or res.get("id")
+        if not hc_book_id:
+            return None, "insert_book não retornou book_id válido"
+
+        return (
+            (
+                int(hc_book_id),
+                int(hc_edition_id) if hc_edition_id else None,
+                b_obj.get("slug"),
+                ed_obj.get("pages") or b_obj.get("pages") or page_count,
+            ),
+            None,
+        )
+
 
 def _compute_dates_and_precision(
     book: dict[str, Any], history: list[dict[str, Any]]
@@ -459,15 +828,32 @@ def sync_book_to_hardcover(
     if status_lower not in ("active", "done"):
         return {"status": "skipped", "detail": f"Status '{status_lower}' fora do escopo"}
 
+    reminder_id = f"books-agent-hc-missing-{book['id']}"
+    created_in_catalog = False
     resolved = client.resolve_book_and_edition(book, refresh_edition=is_backfill)
     if not resolved:
-        err = "Livro não encontrado no catálogo do Hardcover"
-        update_book_sync_state(
-            book,
-            "hardcover",
-            {"status": "error", "error": err, "syncedAt": now_iso()},
-        )
-        return {"status": "error", "detail": err}
+        resolved, create_err = client.create_book_in_catalog(book)
+        if resolved:
+            created_in_catalog = True
+        else:
+            reason = create_err or "não encontrado no catálogo do Hardcover"
+            upsert_inbox_reminder(
+                reminder_id=reminder_id,
+                title=f"Hardcover: cadastrar \"{book.get('name') or book['id']}\"",
+                description=_build_missing_book_inbox_description(book, reason),
+                set_name="library",
+                reminder_type="reminder",
+            )
+            err = (
+                f"Não encontrado no Hardcover ({reason}). "
+                f"Alerta enviado ao Inbox com atalho para {HARDCOVER_ADD_BOOK_URL}."
+            )
+            update_book_sync_state(
+                book,
+                "hardcover",
+                {"status": "error", "error": err, "syncedAt": now_iso()},
+            )
+            return {"status": "error", "detail": err}
 
     hc_book_id, hc_edition_id, hc_slug, hc_pages = resolved
     hc_status_id = 3 if status_lower == "done" else 2
@@ -684,6 +1070,7 @@ def sync_book_to_hardcover(
         },
     )
     update_history_entries_sync_state(history, "hardcover", sync_record)
+    resolve_inbox_reminder(reminder_id)
 
     time.sleep(0.35)
     detail = (
@@ -691,9 +1078,10 @@ def sync_book_to_hardcover(
         if status_lower == "done"
         else f"Lendo ({progress_pages or 0} págs.)"
     )
+    catalog_tag = " [criado no catálogo]" if created_in_catalog else ""
     return {
         "status": "synced",
-        "detail": f"{detail} -> hardcover #{hc_book_id}",
+        "detail": f"{detail} -> hardcover #{hc_book_id}{catalog_tag}",
         "external_id": str(hc_book_id),
     }
 
