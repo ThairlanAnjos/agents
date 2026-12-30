@@ -40,6 +40,11 @@ HC_FORMAT_PHYSICAL = 1
 HC_FORMAT_AUDIO = 2
 HC_FORMAT_EBOOK = 4
 
+# platform_id oficiais aceitos por upsert_book (CreateBookFromPlatformInput)
+HC_PLATFORM_ISBN = 8
+HC_PLATFORM_AMAZON_ASIN = -1
+HC_PLATFORM_GOODREADS = 1
+
 _GENERIC_PUBLISHERS = {
     "independente",
     "independently published",
@@ -619,22 +624,125 @@ class HardcoverClient:
             pass
         return None
 
+    def upsert_book_from_platform(
+        self,
+        platform_id: int,
+        external_id: str,
+        max_polls: int = 6,
+        poll_interval_sec: float = 4.5,
+    ) -> tuple[tuple[int, int | None, str | None, int | None] | None, str | None]:
+        """
+        Importa um livro no catálogo do Hardcover via `upsert_book(book: CreateBookFromPlatformInput!)`
+        — mesma mutação oficial usada em `https://hardcover.app/books/new` e liberada para contas `reader`.
+        Quando retorna `status == "fetching"`, faz polling curto até concluir (`created`/`found`).
+        """
+        m_upsert = """
+        mutation UpsertBookFromPlatform($book: CreateBookFromPlatformInput!) {
+          upsert_book(book: $book) {
+            id
+            edition_id
+            status
+            errors
+            book {
+              id
+              slug
+              pages
+            }
+            edition {
+              id
+              pages
+            }
+          }
+        }
+        """
+        last_status = ""
+        for attempt in range(max_polls):
+            try:
+                res = (
+                    self.graphql(
+                        m_upsert,
+                        {
+                            "book": {
+                                "platform_id": int(platform_id),
+                                "external_id": str(external_id).strip(),
+                            }
+                        },
+                    ).get("upsert_book")
+                    or {}
+                )
+            except Exception as exc:
+                return None, f"upsert_book falhou ({str(exc)[:140]})"
+
+            if res.get("errors"):
+                errs = "; ".join(str(e) for e in res["errors"])
+                return None, f"upsert_book: {errs[:140]}"
+
+            b_obj = res.get("book") or {}
+            ed_obj = res.get("edition") or {}
+            hc_book_id = b_obj.get("id") or res.get("id")
+            hc_edition_id = ed_obj.get("id") or res.get("edition_id")
+            last_status = str(res.get("status") or "").lower()
+
+            if hc_book_id:
+                return (
+                    (
+                        int(hc_book_id),
+                        int(hc_edition_id) if hc_edition_id else None,
+                        b_obj.get("slug"),
+                        ed_obj.get("pages") or b_obj.get("pages"),
+                    ),
+                    None,
+                )
+
+            if last_status == "fetching" and attempt < max_polls - 1:
+                time.sleep(poll_interval_sec)
+                continue
+            break
+
+        if last_status == "fetching":
+            return None, "importação assíncrona no Hardcover ainda em andamento (fetching)"
+        return None, f"upsert_book sem resultado (status={last_status or 'unknown'})"
+
     def create_book_in_catalog(
         self, book: dict[str, Any]
     ) -> tuple[tuple[int, int | None, str | None, int | None] | None, str | None]:
         """
         Modo híbrido inteligente (Hardcover Librarian Standards):
-        Tenta criar o livro + edição via `insert_book(edition: EditionInput)` apenas quando
-        há identificador forte (ISBN-13 ou ASIN) e metadados mínimos confiáveis.
+        1. Tenta primeiro `upsert_book` por identificador externo (funciona em contas `reader`):
+           ISBN-13 (platform_id=8) -> Amazon ASIN (platform_id=-1) -> Goodreads ID (platform_id=1) -> ISBN-10 (8).
+        2. Se nenhum identificador resolver via `upsert_book`, tenta `insert_book` manual
+           (disponível para contas Supporter/Librarian) quando houver ISBN-13/ASIN + metadados mínimos.
         Retorna (resolved_tuple, error_reason).
         """
         isbns = _isbn_candidates(book.get("isbn"))
         isbn_13 = next((c for c in isbns if len(c) == 13), None)
         isbn_10 = next((c for c in isbns if len(c) == 10), None)
         asin = _extract_asin(book)
+        gr_id = _extract_goodreads_id(book)
 
+        # 1. Estratégia principal (funciona em contas reader): upsert_book por identificador oficial
+        platform_attempts: list[tuple[int, str, str]] = []
+        if isbn_13:
+            platform_attempts.append((HC_PLATFORM_ISBN, isbn_13, f"ISBN-13 {isbn_13}"))
+        if asin and asin != isbn_10:
+            platform_attempts.append((HC_PLATFORM_AMAZON_ASIN, asin, f"ASIN {asin}"))
+        if gr_id:
+            platform_attempts.append((HC_PLATFORM_GOODREADS, gr_id, f"Goodreads {gr_id}"))
+        if isbn_10:
+            platform_attempts.append((HC_PLATFORM_ISBN, isbn_10, f"ISBN-10 {isbn_10}"))
+
+        upsert_errors: list[str] = []
+        for plat_id, ext_id, label in platform_attempts:
+            resolved, up_err = self.upsert_book_from_platform(plat_id, ext_id)
+            if resolved:
+                return resolved, None
+            if up_err:
+                upsert_errors.append(f"{label}: {up_err}")
+
+        # 2. Fallback secundário: insert_book manual (requer conta Supporter ou Librarian)
         if not isbn_13 and not asin:
-            return None, "sem ISBN-13 ou ASIN confiável para criação automática"
+            base_err = "; ".join(upsert_errors) if upsert_errors else "sem ISBN-13, ASIN ou Goodreads ID"
+            return None, base_err
 
         raw_title = str(book.get("original_title") or book.get("name") or "").strip()
         author_name = _primary_author(book)
@@ -642,9 +750,9 @@ class HardcoverClient:
         release_date = normalize_iso_date(book.get("publication_date"))
 
         if not raw_title or not author_name:
-            return None, "título ou autor ausente"
+            return None, "; ".join(upsert_errors) or "título ou autor ausente"
         if not page_count and not release_date and not book.get("original_publication_year"):
-            return None, "sem contagem de páginas nem data de publicação"
+            return None, "; ".join(upsert_errors) or "sem contagem de páginas nem data de publicação"
 
         # Separa subtítulo por ':' seguindo Book Standards
         title = raw_title

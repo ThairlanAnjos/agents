@@ -61,11 +61,10 @@ Referência técnica oficial consolidada para o **Books Sync Agent** e para o ec
 | Formato de leitura | `Both` | `3` | — |
 | Formato de leitura | `Ebook` | `4` | — |
 
-### Mutações Oficiais Expostas
-- `insert_book(edition: EditionInput)` → retorna `{ id, created, matched_by, throttled, errors, edition { id book_id book { id slug pages } } }` (deduplicação automática; limite oficial de 50 livros/dia por conta).
-- `insert_edition(book_id: Int, edition: EditionInput)`
-- `insert_author(object: AuthorInputType)`
-- `insert_book_mapping(object: BookMappingInput)`
+### Mutações Oficiais Expostas (Validado ao Vivo)
+- **`upsert_book(book: CreateBookFromPlatformInput!)` *(funciona em contas `reader`!)*** — é a mutação oficial executada pelo formulário `/books/new`. Aceita `{ platform_id, external_id, book_id? }` (`8` = ISBN, `-1` = Amazon ASIN, `1` = Goodreads ID, `3` = OpenLibrary, `20` = Google Books, `32` = Audible). Retorna `{ id, edition_id, status, errors, book { id slug pages }, edition { id pages } }`. Quando `status == "fetching"`, a importação é assíncrona (~10–15s) e basta refazer a chamada (idempotente) até `status == "created"` / `"found"`. Validado ao vivo em conta `reader` tanto via ISBN-13 (`platform_id: 8`, *a janela no 3º andar*) quanto via Amazon ASIN (`platform_id: -1`, *Foge comigo?*), vinculando autores existentes automaticamente.
+- **`insert_book(edition: EditionInput)` *(restrito a contas Supporter e Librarian)*** — criação manual via `BookDtoInput` (retorna `Only supporters and librarians can add books and editions manually.` em contas `reader`).
+- `insert_edition(book_id: Int, edition: EditionInput)` / `insert_author(object: AuthorInputType)` / `insert_book_mapping(object: BookMappingInput)`
 - `update_book(book: BookInput, id: Int)` / `update_edition(edition: EditionInput, id: Int)` / `update_author(author: AuthorInputType, id: Int)`
 
 ### Campos de `EditionInput.dto` (`BookDtoInput`)
@@ -83,6 +82,7 @@ Referência técnica oficial consolidada para o **Books Sync Agent** e para o ec
    5. `books` por `hardcover_slug` (quando salvo)
    6. `search(query_type: "Book")` com score combinado de título + autor
 2. **Quando não encontrado no catálogo (Modo Híbrido Inteligente):**
-   - **Tentativa 1 (API `insert_book`):** se o livro possuir identificador forte (**ISBN-13** ou **ASIN**) e metadados mínimos confiáveis (título + autor + páginas ou data), o agente resolve/cria o autor se necessário, monta `BookDtoInput` aderente aos *Librarian Standards* (idioma `185`, país `33` para livros em português, formato correto, `no_isbn: true` quando só houver ASIN) e chama `insert_book`.
-   - **Fallback (Inbox do Life OS):** se faltar identificador forte ou a API retornar erro/permissão insuficiente (`reader` / `throttled`), o agente cria/atualiza um alerta em `inbox_reminders` (`id: "books-agent-hc-missing-<book_id>"`, `set: "library"`) contendo o título do livro, o identificador pronto para copiar (ISBN, ASIN ou Goodreads ID) e o link direto `https://hardcover.app/books/new`.
+   - **Tentativa 1 (API `upsert_book` — funciona em conta `reader`):** importa automaticamente por identificador externo com polling curto (`fetching` → `created`) na ordem: **ISBN-13** (`platform_id = 8`) → **Amazon ASIN** (`platform_id = -1`) → **Goodreads ID** (`platform_id = 1`) → **ISBN-10** (`platform_id = 8`).
+   - **Tentativa 2 (Fallback `insert_book` — contas Supporter/Librarian):** se nenhum identificador resolver via `upsert_book` e houver ISBN-13/ASIN + metadados mínimos confiáveis, monta `BookDtoInput` aderente aos *Librarian Standards* (idioma `185`, país `33`, formato, `no_isbn: true` quando só houver ASIN) e chama `insert_book`.
+   - **Fallback Final (Inbox do Life OS):** se não houver identificador externo ou ambas as mutações falharem, o agente cria/atualiza um alerta em `inbox_reminders` (`id: "books-agent-hc-missing-<book_id>"`, `set: "library"`) contendo o título do livro, os identificadores prontos para copiar e o link direto `https://hardcover.app/books/new`.
    - **Limpeza automática:** assim que o livro for sincronizado com sucesso no Hardcover, o alerta correspondente em `inbox_reminders` é marcado automaticamente como lido (`is_read: true`).
