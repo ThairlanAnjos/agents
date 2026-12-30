@@ -521,9 +521,10 @@ def run_engine(mode=None):
     settings_path = os.path.join(os.path.dirname(__file__), "..", "config", "settings.json")
     settings_data = load_json(settings_path, {})
     configured_limit = max(1, int(settings_data.get("hunter_limit", 50)))
-    hunter_limit = human_session_cap(configured_limit, min_cap=15, max_cap=25)
-    comment_limit = random.randint(5, 10)
-    print(f"[*] Teto humano da sessão: até {hunter_limit} curtidas e até {comment_limit} comentários.")
+    organic_bonus = max(2, int(round(configured_limit * 0.15)))
+    hunter_limit = random.randint(configured_limit, configured_limit + organic_bonus)
+    comment_limit = max(5, int(round(hunter_limit * random.uniform(0.25, 0.40))))
+    print(f"[*] Meta da sessão: {hunter_limit} curtidas (mínimo configurado: {configured_limit}) e até {comment_limit} comentários.")
 
     # 3. Define os alvos baseado no modo
     if mode in ["likes_feed", "feed_normal"]:

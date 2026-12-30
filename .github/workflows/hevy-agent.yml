@@ -34,23 +34,27 @@ on:
         type: string
         default: ""
   schedule:
-    # Rotina diária completa às 08:00 BRT (11:00 UTC): self_healing -> engagement_sync -> avatar_sync
+    # Rotina diária de sincronização às 08:00 BRT (11:00 UTC): self_healing -> engagement_sync -> avatar_sync
     - cron: "0 11 * * *"
+    # Rotina orgânica do Hunter Completo na janela das 18:00–18:25 BRT (21:00 UTC + atraso aleatório)
+    - cron: "0 21 * * *"
 
 concurrency:
-  group: hevy-agent-${{ github.event.inputs.script || 'daily_sync' }}
+  group: hevy-agent-${{ github.event.inputs.script || github.event.schedule || 'daily_sync' }}
   cancel-in-progress: false
 
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: "Hevy Agent"
     env:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      HEVY_EMAIL: ${{ secrets.HEVY_EMAIL }}
+      HEVY_PASSWORD: ${{ secrets.HEVY_PASSWORD }}
       HEVY_CLOUD_MODE: "1"
     steps:
       - name: Checkout
@@ -68,7 +72,16 @@ jobs:
 
       - name: Run Hevy Agent script
         run: |
-          SCRIPT="${{ github.event.inputs.script || 'daily_sync' }}"
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "${{ github.event.schedule }}" = "0 21 * * *" ]; then
+            SCRIPT="hunter_combo"
+            # Janela variável (0 a 25 min) para evitar disparos sempre na mesma hora exata
+            JITTER=$(( RANDOM % 1500 ))
+            echo "[*] Janela orgânica ativa: aguardando ${JITTER}s antes de iniciar hunter_combo..."
+            sleep "$JITTER"
+          else
+            SCRIPT="${{ github.event.inputs.script || 'daily_sync' }}"
+          fi
+
           ARGS=""
           if [ -n "${{ github.event.inputs.target }}" ]; then
             ARGS="$ARGS --target ${{ github.event.inputs.target }}"

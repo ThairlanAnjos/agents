@@ -31,16 +31,88 @@ def validate_token(token):
     url = "https://api.hevyapp.com/account"
     headers = {
         "authorization": f"Bearer {token}",
+        "auth-token": token,
         "x-api-key": "shelobs_hevy_web",
         "accept": "application/json"
     }
     try:
         import requests
-        r = requests.get(url, headers=headers, timeout=3)
+        r = requests.get(url, headers=headers, timeout=5)
         return r.status_code == 200
     except (requests.RequestException, Exception) as e:
         log_warning(f"Erro ao validar token: {e}")
         return False
+
+
+def login_with_credentials():
+    """Renova o token diretamente via POST https://api.hevyapp.com/login usando HEVY_EMAIL e HEVY_PASSWORD."""
+    email = (os.environ.get("HEVY_EMAIL") or os.environ.get("HEVY_USERNAME") or "").strip()
+    password = os.environ.get("HEVY_PASSWORD") or ""
+    if not email or not password:
+        return None
+
+    import requests
+    try:
+        print("[*] Renovando sessão automaticamente via API do Hevy...")
+        r = requests.post(
+            "https://api.hevyapp.com/login",
+            headers={
+                "x-api-key": "shelobs_hevy_web",
+                "content-type": "application/json",
+                "accept": "application/json, text/plain, */*",
+                "hevy-platform": "web",
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+            },
+            json={"emailOrUsername": email, "password": password},
+            timeout=10,
+        )
+        if r.status_code != 200:
+            log_warning(f"Auto-login Hevy retornou HTTP {r.status_code}")
+            print(f"[!] Auto-login Hevy falhou (HTTP {r.status_code}). Verifique HEVY_EMAIL/HEVY_PASSWORD.")
+            return None
+
+        payload = r.json() if r.content else {}
+        token = payload.get("auth_token") or payload.get("token") or payload.get("access_token")
+        if not token or len(str(token)) < 10:
+            log_warning("Auto-login Hevy não retornou auth_token válido.")
+            return None
+
+        token = str(token)
+        username = payload.get("username")
+        if not username:
+            try:
+                acc_r = requests.get(
+                    "https://api.hevyapp.com/account",
+                    headers={
+                        "authorization": f"Bearer {token}",
+                        "auth-token": token,
+                        "x-api-key": "shelobs_hevy_web",
+                        "accept": "application/json",
+                    },
+                    timeout=5,
+                )
+                if acc_r.status_code == 200:
+                    acc = acc_r.json()
+                    if isinstance(acc, list) and acc:
+                        acc = acc[0]
+                    if isinstance(acc, dict):
+                        username = acc.get("username")
+            except Exception:
+                pass
+
+        data = {
+            "token": token,
+            "username": username or "thairlananjos",
+            "source": "auto_login",
+            "updated_at": datetime.utcnow().isoformat() + "Z",
+        }
+        save_session(data)
+        print(f"[OK] Token renovado automaticamente via API para @{data['username']}!")
+        return data
+    except Exception as e:
+        log_error("Erro no auto-login Hevy", exc=e)
+        print(f"[!] Erro no auto-login Hevy: {e}")
+        return None
 
 async def get_browser_data(headless=True):
     """
@@ -293,19 +365,23 @@ async def get_browser_data(headless=True):
 
 def run_sync(force=False):
     """Coordena a sincronização priorizando a Extensão do Chrome e o Edge."""
-    # 0. Tenta session.json (extensão do Chrome mantém atualizado via /session)
+    # 0. Tenta session.json / Supabase (se ainda válido)
     session = load_session()
     if session and session.get("token") and not force:
         if validate_token(session["token"]):
             print(f"[OK] Token válido carregado (fonte: {session.get('source', 'session.json')})")
             return session
         else:
-            print("[!] Token em session está expirado.")
-            print("[*] Dica: Abra hevy.com no Chrome com a extensão Hevy Agent ativa para renovar.")
+            print("[!] Token em session está expirado. Tentando renovação automática...")
+
+    # 0.5 Auto-login via credenciais (HEVY_EMAIL + HEVY_PASSWORD) — funciona 100% na nuvem sem navegador
+    cred_session = login_with_credentials()
+    if cred_session and cred_session.get("token") and validate_token(cred_session["token"]):
+        return cred_session
 
     # Em nuvem / CI (GitHub Actions), nunca abrir Playwright
     if os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS") or os.environ.get("HEVY_CLOUD_MODE"):
-        print("[!] Modo nuvem ativo: renovação via Playwright desabilitada. Abra hevy.com no Chrome com a extensão para renovar o token.")
+        print("[!] Modo nuvem ativo: defina HEVY_EMAIL e HEVY_PASSWORD nos Secrets ou abra hevy.com no Chrome com o Web Companion para renovar o token.")
         return None
 
     try:
